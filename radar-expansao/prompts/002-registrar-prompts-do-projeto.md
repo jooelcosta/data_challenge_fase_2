@@ -1,0 +1,1 @@
+adicione o comportamento padrão para o agente de sempre criar um arquivo na pasta prompts quando um novo prompt for adicionado. Inclusive, pode já começar com o anterior e com esse que estou te enviando agora

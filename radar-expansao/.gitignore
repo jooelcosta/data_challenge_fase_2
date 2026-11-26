@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+
+# Clone local da fase 1
+/referencias/data_challenge_fase_1/
