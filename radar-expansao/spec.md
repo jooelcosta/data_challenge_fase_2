@@ -36,7 +36,7 @@ flowchart LR
     N["n8n — Agendamento e monitoramento"] -. dispara .-> B
 ```
 
-O PostgreSQL armazena as três camadas em schemas separados. A bronze guarda o corpo da resposta em texto para permitir reprocessamento fiel. O Streamlit acessa a gold com uma conta de leitura.
+O PostgreSQL armazena as três camadas em schemas separados. A bronze guarda o JSON integral em `jsonb`, sem transformação de conteúdo. O corpo original em texto preserva a representação recebida e documenta também respostas inválidas. O Streamlit acessa a gold com uma conta de leitura.
 
 ## APIs e parâmetros
 
@@ -44,18 +44,17 @@ Todas as chamadas são `GET`, sem autenticação. Base do IBGE `https://servicod
 
 | Finalidade | Rota | Parâmetros e resultado |
 |---|---|---|
-| Listar UFs | `/v1/localidades/estados` | Sem parâmetros. Seleciona a Paraíba (código 25). |
+| Listar UFs e identificar a região | `/v1/localidades/estados` | Sem parâmetros. Seleciona a Paraíba (código 25) e usa a região fornecida pelo cadastro. |
 | Listar municípios por UF | `/v1/localidades/estados/{uf_id}/municipios` | `uf_id=25` delimita a carga aos 223 municípios da Paraíba. Usa `id` e `nome` e associa a UF da requisição. |
-| Validar catálogo | `/v3/agregados/{agregado}/metadados` | `agregado=6579` para população e `5938` para PIB e VAB e `1737` para IPCA. Verifica variável, unidade e nível territorial (N6 municipal e N1 nacional). |
+| Validar catálogo | `/v3/agregados/{agregado}/metadados` | `agregado=6579` para população e `5938` para PIB e VAB e `7060` para IPCA. Verifica variável, unidade e nível territorial (N6 municipal e N1 nacional). |
 | Descobrir períodos | `/v3/agregados/{agregado}/periodos` | Sem parâmetros de consulta. Usa os códigos publicados para planejar a carga de cada série. |
 | Coletar população | `/v3/agregados/6579/periodos/{ano}/variaveis/9324` | `ano` publicado para a série. Query `localidades=N6[municipio1,municipio2,...]`. Unidade de origem em pessoas. |
 | Coletar PIB | `/v3/agregados/5938/periodos/{ano}/variaveis/37` | Mesmo formato de ano e de `localidades`. PIB a preços correntes em mil reais na origem. |
+| Coletar VAB | `/v3/agregados/5938/periodos/{ano}/variaveis/{variavel}` | Usar 498 para VAB total e 517 para VAB industrial a preços correntes. Conferir título e unidade nos metadados. Mesmo recorte territorial do PIB. Converter mil reais para reais. |
+| Coletar IPCA | `/v3/agregados/7060/periodos/{mes}/variaveis/63` | IPCA mensal do Brasil (%), com `localidades=N1[1]`, `classificacao=315[7169]` e mês no formato AAAAMM. |
+| Coletar Selic e dólar | `https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados` | Séries SGS 432 (meta Selic, % a.a.) e 10813 (dólar compra, R$/US$). Usar `formato=json`, `dataInicial` e `dataFinal` em DD/MM/AAAA, com janelas de até dez anos. |
 
-| Coletar VAB | `/v3/agregados/5938/periodos/{ano}/variaveis/{variavel}` | Selecionar pelos metadados as variáveis de VAB total e VAB industrial a preços correntes. Mesmo recorte territorial do PIB. Converter mil reais para reais. |
-| Coletar IPCA | `/v3/agregados/1737/periodos/{mes}/variaveis/{variavel}` | Selecionar pelos metadados o IPCA acumulado em 12 meses (%), com `localidades=N1[1]` e mês no formato AAAAMM. |
-| Coletar Selic e dólar | `https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados` | Séries SGS 432 (meta Selic, % a.a.) e 1 (dólar venda, R$/US$). Usar `formato=json`, `dataInicial` e `dataFinal` em DD/MM/AAAA, com janelas de até dez anos. |
-
-Validar o mapeamento das variáveis IBGE antes de executar a carga. Descobrir o ano da indústria pela presença de VAB total e industrial, pois a existência de PIB no período é insuficiente. O IBGE publicou os resultados de 2022 e 2023 sem a abertura setorial. [Produto Interno Bruto dos Municípios](https://www.ibge.gov.br/estatisticas/economicas/contas-nacionais/9088-produto-interno-bruto-dos-municipios.html?c=1500701&t=series-historicas)
+Verificar o mapeamento das variáveis IBGE contra o catálogo em cada carga. Descobrir o ano da indústria pela presença de VAB total e industrial, pois a existência de PIB no período é insuficiente. O IBGE publicou os resultados de 2022 e 2023 sem a abertura setorial. [Produto Interno Bruto dos Municípios](https://www.ibge.gov.br/estatisticas/economicas/contas-nacionais/9088-produto-interno-bruto-dos-municipios.html?c=1500701&t=series-historicas)
 
 Exemplo de lote de população com municípios da Paraíba:
 
@@ -69,7 +68,7 @@ GET /api/v3/agregados/6579/periodos/2024/variaveis/9324?localidades=N6%5B2504009
 
 - [Série histórica do IPCA no IBGE](https://www.ibge.gov.br/estatisticas/economicas/precos-e-custos/9256-ipca.html)
 - [Meta Selic no SGS](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom)
-- [Dólar venda diário no SGS](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario)
+- [Dólar compra diário no SGS](https://dadosabertos.bcb.gov.br/en_AU/dataset/10813-taxa-de-cambio---livre---dolar-americano-compra)
 
 ### Divisão das requisições e retomada
 
@@ -85,25 +84,29 @@ Tipos PostgreSQL. Colunas são obrigatórias, salvo as indicadas como opcionais.
 | Tabela | Grão e colunas | Chaves e relacionamentos |
 |---|---|---|
 | `bronze.execucao` | Uma execução. `id uuid`, `modo text`, `status text`, `iniciada_em timestamptz`, `finalizada_em timestamptz` opcional | PK `id` |
-| `bronze.lote` | Uma requisição planejada. `id bigint`, `execucao_id uuid`, `chave text`, `rota text`, `parametros jsonb`, `lote_pai_id bigint` opcional, `status text`, `tentativas integer`, `http_status integer` opcional, `corpo text` opcional, `coletado_em timestamptz` opcional, `erro text` opcional | PK `id`, único `(execucao_id,chave)`, FKs para execução e lote pai |
-| `silver.uf` | Uma UF. `codigo_uf char(2)`, `sigla char(2)`, `nome text` | PK `codigo_uf`, sigla única |
+| `bronze.lote` | Uma requisição planejada. `id bigint`, `execucao_id uuid`, `chave text`, `fonte text`, `rota text`, `parametros jsonb`, `lote_pai_id bigint` opcional, `status text`, `tentativas integer`, `http_status integer` opcional, `resposta jsonb` opcional, `corpo text` opcional, `coletado_em timestamptz` opcional, `erro text` opcional | PK `id`, único `(execucao_id,chave)`, FKs para execução e lote pai |
+| `silver.regiao` | Uma região. `codigo_regiao char(1)`, `nome text` | PK `codigo_regiao` |
+| `silver.calendario` | Um dia. `data date`, `ano smallint`, `mes smallint` | PK `data`. Fatos anuais usam 1º de janeiro e mensais usam o primeiro dia do mês como referência |
+| `silver.uf` | Uma UF. `codigo_uf char(2)`, `sigla char(2)`, `nome text`, `codigo_regiao char(1)` | PK `codigo_uf`, sigla única, FK para região |
 | `silver.municipio` | Um município. `codigo_ibge char(7)`, `codigo_uf char(2)`, `nome text`, `ativo boolean` | PK `codigo_ibge`, FK para UF |
 | `silver.indicador` | Uma série IBGE. `agregado_id integer`, `variavel_id integer`, `nome text`, `unidade_origem text`, `unidade_padrao text`, `fator_conversao numeric` | PK `(agregado_id,variavel_id)` |
-| `silver.observacao` | Um valor por série, município e ano. `agregado_id integer`, `variavel_id integer`, `codigo_ibge char(7)`, `ano smallint`, `valor numeric` opcional, `status text`, `valor_origem text` opcional, `lote_id bigint` | PK `(agregado_id,variavel_id,codigo_ibge,ano)`, FKs para indicador, município e lote |
+| `silver.observacao` | Um valor por série, município e ano. `agregado_id integer`, `variavel_id integer`, `codigo_ibge char(7)`, `ano smallint`, `referencia date`, `valor numeric` opcional, `status text`, `valor_origem text` opcional, `lote_id bigint` | PK `(agregado_id,variavel_id,codigo_ibge,ano)`, FKs para indicador, município, calendário e lote |
 | `gold.painel_municipal_anual` | Uma linha por município e ano com observação. `codigo_ibge char(7)`, `ano smallint`, `municipio text`, `uf char(2)`, `populacao bigint` opcional, `pib_brl numeric` opcional, `vab_total_brl numeric` opcional, `vab_industria_brl numeric` opcional, `pib_per_capita_brl numeric` opcional, `atualizado_em timestamptz` | PK `(codigo_ibge,ano)`, FK para município. Índice em `(ano,uf)` para filtros |
-| `silver.observacao_macro` | Um valor nacional por fonte, série e data de referência. `fonte text`, `serie text`, `referencia date`, `valor numeric` opcional, `status text`, `lote_id bigint` | PK `(fonte,serie,referencia)`, FK para lote. Para IPCA, usar o primeiro dia do mês como referência. |
-| `gold.ranking_municipal` | Uma linha por município avaliado e execução. Código IBGE, situação de elegibilidade e motivo quando aplicável, valores brutos, cinco notas, score, posição, anos de referência e pesos aplicados | PK `(execucao_id,codigo_ibge)`, FKs para execução e município. Notas, score e posição são opcionais. |
+| `silver.observacao_macro` | Um valor nacional por fonte, série e data de referência. `fonte text`, `serie text`, `referencia date`, `valor numeric` opcional, `status text`, `lote_id bigint` | PK `(fonte,serie,referencia)`, FKs para calendário e lote. Para IPCA, usar o primeiro dia do mês como referência. |
+| `gold.ranking_expansao` | Uma linha por município avaliado e execução. Código IBGE, situação de elegibilidade e motivo quando aplicável, valores brutos, cinco notas, score, posição, anos de referência e pesos aplicados | PK `(execucao_id,codigo_ibge)`, FKs para execução e município. Notas, score e posição são opcionais. |
+| `gold.indicadores_municipio` | Uma linha por município da Paraíba. Código IBGE, município, UF, região, população, PIB, PIB per capita e crescimento populacional, com referências e status por indicador | PK código IBGE, FK para município. PIB per capita usa PIB e população do mesmo ano |
+| `gold.contexto_macro` | Uma linha por mês nacional. Referência mensal, meta Selic de fim de mês, câmbio médio e IPCA mensal, com séries, cobertura e status | PK referência mensal. Agregar na gold a partir dos fatos silver e preservar meses sem dados como ausentes |
 | `gold.sinal_economico` | Uma linha por execução. Para cada indicador, valores e meses comparados, variação e classificação. Inclui o sinal consolidado. | PK e FK `execucao_id`. Valores e variações podem estar ausentes. |
 | `gold.validacao_ranking` | Uma linha por execução e cenário. Parâmetros, posições das unidades atuais quando aplicáveis e interseção do Top 10 com a base nos cenários de sensibilidade | PK `(execucao_id,cenario)`, FK para execução. |
 
-As duas unidades atuais são identificadas por códigos IBGE distintos em configuração do projeto, com indicação explícita de que são simuladas. Validar os códigos contra o cadastro da Paraíba e registrar a configuração efetiva junto à execução para reproduzir o ranking.
+As unidades simuladas são João Pessoa (2507507) e Campina Grande (2504009), autorizadas antes da execução do ranking e confirmadas no cadastro oficial da Paraíba. A configuração está em [config/unidades_simuladas.json](config/unidades_simuladas.json). Registrar a configuração efetiva junto à execução para reproduzir o ranking.
 
 ## Transformações
 
 ### Bronze → silver
 
-1. Validar HTTP, formato JSON, variável, unidade, território e período. Preservar o corpo recebido mesmo se a validação falhar. Registrar a causa no lote e manter a execução pendente até corrigir a inconsistência.
-2. Atualizar as dimensões a partir de uma coleta territorial completa. Preservar códigos históricos já conhecidos e marcar como inativos os ausentes do cadastro atual. Em cargas históricas, o catálogo atual delimita a descoberta inicial de códigos. Um código histórico confirmado pode ser incluído na dimensão antes de carregar suas observações.
+1. Na bronze, preencher fonte, parâmetros, instante de coleta e resposta integral em JSONB para cada resposta JSON válida. Na silver, validar HTTP, formato JSON, variável, unidade, território e período. Preservar o corpo recebido mesmo se a validação falhar. Registrar a causa no lote e manter a execução pendente até corrigir a inconsistência.
+2. Atualizar região, UF e município a partir de uma coleta territorial completa e preencher o calendário para as referências dos fatos. Preservar códigos históricos já conhecidos e marcar como inativos os ausentes do cadastro atual. Em cargas históricas, o catálogo atual delimita a descoberta inicial de códigos. Um código histórico confirmado pode ser incluído na dimensão antes de carregar suas observações.
 3. Expandir os campos de série da resposta em uma linha por município, ano e indicador. Converter população para pessoas inteiras e multiplicar PIB e VAB por 1.000 para obter reais correntes, usando aritmética decimal. Validar valores não negativos e a integridade das chaves.
 4. Representar valores especiais do IBGE ou ausências confirmadas com `valor=NULL` e status de ausência, mantendo o literal de origem quando existir. Preservar zeros publicados. Deduplicar valores idênticos pela chave natural e tratar valores conflitantes no mesmo lote como erro de validação.
 
@@ -115,7 +118,7 @@ As duas unidades atuais são identificadas por códigos IBGE distintos em config
 
 ### Ranking municipal
 
-1. Selecionar o ano mais recente publicado para a população e o ano mais recente com abertura industrial para a Paraíba. Usar os mesmos anos para todos os municípios. Medir crescimento acumulado em cinco anos, `100 × (pop_atual / pop_base − 1)`, com `pop_base > 0`. A janela de cinco anos é uma proposta técnica a validar.
+1. Selecionar o ano mais recente publicado para a população e o ano mais recente com abertura industrial para a Paraíba. Usar os mesmos anos para todos os municípios. Medir crescimento acumulado em cinco anos, `100 × (pop_atual / pop_base − 1)`, com `pop_base > 0`. A janela técnica de cinco anos foi validada para a carga inicial observada (2026 e 2021). Se o ano-base exato faltar, assinalar crescimento indisponível. O VAB setorial observado é de 2021. Descobrir os anos em cada carga.
 2. Aplicar os filtros do PRD. A população mínima é 30.000 e os municípios das duas unidades atuais são excluídos. Assinalar dados faltantes separadamente e omitir do ranking municípios sem os insumos de algum critério. Usar os dados das duas unidades atuais como referência de semelhança, independentemente do filtro de população. Se faltar o perfil de uma unidade ou houver menos de dez municípios pontuáveis, registrar a falha e manter o último ranking válido.
 3. Calcular os critérios a seguir. A participação industrial usa VAB total como denominador e exige denominador positivo. O VAB mede produção econômica. Contagem de fábricas, emprego, refeitórios e demanda por turno exigem verificação em campo.
 
@@ -129,22 +132,22 @@ As duas unidades atuais são identificadas por códigos IBGE distintos em config
 
 4. Para os quatro primeiros critérios, obter os extremos entre os elegíveis com dados completos e aplicar `100 × (valor − mínimo) / (máximo − mínimo)`. Quando máximo e mínimo coincidirem, atribuir 50. Projetar os perfis das duas unidades atuais na mesma escala e limitar cada coordenada ao intervalo de 0 a 100. A nota de semelhança é 100 menos a menor distância absoluta média às duas unidades nos quatro critérios normalizados. Na validação retroativa, excluir a própria unidade do cálculo da sua semelhança.
 5. Somar as cinco notas multiplicadas por seus pesos. Ordenar pelo score sem arredondamento, depois pela maior nota de peso da indústria e, por fim, pelo código IBGE crescente. Exibir o PIB per capita como informação complementar.
-6. Avaliar a sensibilidade nas 32 combinações em que cada peso recebe um multiplicador de 0,8 ou 1,2. Renormalizar a soma para 100% e registrar, por cenário, quantas cidades do Top 10 original permanecem. A meta é pelo menos sete em cada cenário. Na validação retroativa, incluir as duas unidades atuais, reaplicar a metodologia e registrar se ambas alcançam posição até `ceil(total_classificado / 3)`. Informar quando o filtro populacional ou a cobertura impedir o teste. As regras de normalização, semelhança, desempate e teste são propostas técnicas.
+6. Avaliar a sensibilidade nas 32 combinações em que cada peso recebe um multiplicador de 0,8 ou 1,2. Renormalizar a soma para 100% e registrar, por cenário, quantas cidades do Top 10 original permanecem. A meta é pelo menos sete em cada cenário. Na validação retroativa, incluir as duas unidades atuais, reaplicar a metodologia e registrar se ambas alcançam posição até `ceil(total_classificado / 3)`. Informar quando o filtro populacional ou a cobertura impedir o teste. Manter as notas, o universo e o desempate fixos na sensibilidade e exibir o pior cenário. Resultado abaixo da meta é falha do aceite de estabilidade. Na validação retroativa, preservar o piso populacional, recalcular a escala para o cenário e registrar sucesso, falha ou resultado inconclusivo.
 
 ### Sinal econômico nacional
 
-Usar o último mês fechado com dados disponíveis nos três indicadores e compará-lo ao mesmo mês do ano anterior. Para Selic, usar a última meta publicada até o fim de cada mês. Para o dólar, usar a média das cotações diárias de venda de cada mês. Para o IPCA, comparar as taxas acumuladas em 12 meses de cada mês selecionado. Queda de cada indicador é favorável, igualdade é neutra e alta é desfavorável. Exibir os períodos, valores e variações, em pontos percentuais para Selic e IPCA e em R$/US$ para o dólar. Exigir histórico suficiente para as duas referências. Se faltar insumo, mostrar “dados insuficientes” com o motivo. Quando as fontes tiverem calendários diferentes, informar o último mês disponível de cada indicador e o mês comum usado na comparação.
+Usar o último mês fechado com dados disponíveis nos três indicadores e compará-lo ao mesmo mês do ano anterior. Para Selic, usar a última meta publicada até o fim de cada mês. Para o dólar, usar a média das cotações diárias da série SGS 10813. Para o IPCA, comparar as taxas acumuladas em 12 meses de cada mês selecionado. Compor 12 variações mensais consecutivas do IPCA obrigatório por capitalização, `100 × (produto(1 + taxa_mensal/100) − 1)`. Queda de cada indicador é favorável, igualdade é neutra e alta é desfavorável. Exibir os períodos, valores e variações, em pontos percentuais para Selic e IPCA e em R$/US$ para o dólar. Exigir histórico suficiente para as duas referências. Se faltar insumo, mostrar “dados insuficientes” com o motivo. Quando as fontes tiverem calendários diferentes, informar o último mês disponível de cada indicador e o mês comum usado na comparação.
 
 - Dois ou três indicadores favoráveis → “favorável para expandir”.
 - Um indicador favorável → “cautela”.
 - Zero indicadores favoráveis → “esperar”.
 
-O sinal é comum a todas as cidades e fica fora do score. Exibir a leitura de juros para crédito, IPCA geral como contexto para custos e câmbio para equipamentos importados. As janelas de comparação e agregações propostas devem ser validadas com o decisor.
+O sinal é comum a todas as cidades e fica fora do score. Exibir a leitura de juros para crédito, IPCA geral como contexto para custos e câmbio para equipamentos importados. Consultar a janela integral do mês fechado e guardar contagem e extremos das cotações válidas. A verificação de sessões esperadas permanece pendente de calendário aplicável.
 
 ## Carga inicial, atualização e reprocessamento
 
-- **Inicial** — atualizar UF e município e consultar metadados e períodos das séries municipais da Paraíba. Incluir o histórico necessário aos cinco anos de crescimento, ao último ano com abertura industrial e à comparação do cenário nacional. Para cada série municipal, carregar os anos disponíveis no intervalo configurado e as referências adicionais exigidas pelo ranking. Para o sinal, carregar pelo menos 13 meses fechados e a última meta Selic anterior ao início da janela, caso necessária. Um ano pode ter dados de apenas uma série.
-- **Incremental** — o n8n verifica as publicações uma vez por semana, com fuso `America/Sao_Paulo`. Processar períodos publicados ainda sem carga completa e consultar novamente os dois últimos períodos publicados de cada série para capturar revisões. Para o sinal, coletar novamente as observações nacionais dos últimos 13 meses fechados. Permitir reprocessar explicitamente períodos mais antigos.
+- **Inicial** — atualizar UF e município e consultar metadados e períodos das séries municipais da Paraíba. Incluir o histórico necessário aos cinco anos de crescimento, ao último ano com abertura industrial e à comparação do cenário nacional. Para cada série municipal, carregar os anos disponíveis no intervalo configurado e as referências adicionais exigidas pelo ranking. Para o sinal, carregar as observações necessárias ao mês comum e à referência de 12 meses antes. Incluir a janela de composição do IPCA para cada referência, e a última meta Selic anterior ao início da janela quando necessária. Um ano pode ter dados de apenas uma série.
+- **Incremental** — o n8n verifica as publicações uma vez por semana, com fuso `America/Sao_Paulo`. Processar períodos publicados ainda sem carga completa e consultar novamente os dois últimos períodos publicados de cada série para capturar revisões. Para o sinal, reler a janela nacional necessária às referências selecionadas. Permitir reprocessar explicitamente períodos mais antigos.
 - **Publicação** — marcar cada lote validado conforme chega à bronze. Quando todos os lotes obrigatórios estiverem validados, publicar os upserts de silver e gold em uma transação. Se a execução falhar, manter a gold anterior disponível, preservar os lotes já coletados e retomar pelo ID da execução. Usar um bloqueio de publicação no PostgreSQL para impedir que duas cargas concorrentes publiquem visões sobrepostas.
 - **Operação** — o n8n aciona a CLI por SSH em um host com a aplicação instalada e registra ID, duração e status. O processo retorna código diferente de zero em caso de falha. O JSON exportado ficará em `n8n/`, com credenciais configuradas na instância.
 
@@ -186,6 +189,55 @@ Os anos da CLI são ilustrativos. Os períodos efetivamente coletados seguem os 
 - Exibir Top 10, score de 0 a 100 e as cinco notas para todas as cidades. Incluir valores brutos, pesos, anos de referência, fonte e série histórica, com ordenação por participação industrial, VAB industrial, crescimento e semelhança. Mostrar a cobertura, os motivos de exclusão e o resultado dos testes de robustez.
 - Mostrar o sinal ao lado da recomendação, com a leitura de cada indicador. Evidenciar a idade dos dados industriais e sinalizar distritos novos como oportunidades a acompanhar. A visita de campo confirma a presença de refeitórios e o movimento nos três turnos.
 - Verificar atualização semanal sem intervenção, execução com cobertura parcial, retomada após falha, reexecução sem duplicatas, ausência de dados e estabilidade do ranking. Conferir que o painel expõe a última publicação válida e o status da atualização.
-- Entregar até 20/12/2026 o dashboard publicado, a documentação do projeto e a apresentação executiva de até seis slides. Validar com o dono as unidades simuladas, ticket, turnos, pesos e regras antes da apresentação.
+- Entregar até 20/12/2026 o dashboard publicado, a documentação do projeto e a apresentação executiva de até seis slides. Usar as referências simuladas já configuradas na execução final do ranking e da validação retroativa.
 
 A meta de negócio após a abertura é atingir no sexto mês pelo menos 80% do faturamento médio das unidades atuais, com movimento nas três refeições. A medição é posterior ao desafio.
+
+## Rastreabilidade e evidências de aceite
+
+Os números abaixo seguem as perguntas da seção 4 do [PRD](prd.md).
+
+| Pergunta | Insumo e saída | Evidência de aceite |
+|---|---|---|
+| 1. Top 10 | População e VAB → `gold.ranking_expansao` | Dez candidatos elegíveis, com posição, score, cinco notas e justificativa |
+| 2. Participação industrial | VAB industrial e total → `gold.ranking_expansao` | Ordenação por participação e exibição do ano e do denominador |
+| 3. VAB industrial | VAB industrial → `gold.ranking_expansao` | Ordenação por valor absoluto em reais correntes |
+| 4. Crescimento | Estimativas de população → `gold.indicadores_municipio` e `gold.ranking_expansao` | Ordenação por crescimento, com os dois anos de referência e a situação de cobertura |
+| 5. Semelhança | Perfis dos candidatos e das unidades simuladas → `gold.ranking_expansao` | Ordenação por semelhança e verificação de perfil ausente, critério constante e perfil fora da escala |
+| 6. Selic | SGS 432 → `gold.contexto_macro` e `gold.sinal_economico` | Série mensal e comparação em pontos percentuais para o mesmo mês de dois anos consecutivos |
+| 7. IPCA | IBGE 7060/63 → `gold.contexto_macro` e `gold.sinal_economico` | Série de variações mensais e indicação da métrica usada no sinal |
+| 8. Câmbio | SGS 10813 → `gold.contexto_macro` e `gold.sinal_economico` | Média mensal, identificação da série e variação em R$/US$ |
+| 9. Top 3 e sinal | Ranking e sinal da publicação válida | Com a tela inicial aberta, cronometrar até o decisor identificar as três cidades e os motivos. Meta de até 30 segundos. Verificar a leitura do sinal e o estado de dados insuficientes |
+| 10. Sensibilidade | Cenários → `gold.validacao_ranking` | Comparar cada Top 10 com a base e mostrar o pior resultado em relação à meta de sete cidades |
+
+O Streamlit consulta apenas a gold. Exibe filtros de UF e região no recorte da Paraíba, os indicadores municipais, o contexto mensal, a explicação do ranking e a última publicação válida. As ordenações das perguntas 2 a 5 usam os candidatos pontuáveis e identificam esse recorte. Os indicadores dos demais municípios ficam disponíveis na consulta de indicadores municipais.
+
+O aceite da entrega verifica o repositório GitHub com commits descritivos, arquivos de dependências e configuração de exemplo, documentação e registros do uso de IA. O README inclui problema, cliente, arquitetura, instruções de execução, prints, link público do Streamlit e relato do uso de IA. Também exige banco hospedado com as três camadas populadas, workflow n8n exportado com print de execução bem-sucedida e pitch de até seis slides. A verificação operacional inclui execução agendada com dados novos, execução sem novidade, retomada após falha e acesso público ao app com credencial de banco restrita à gold.
+
+## Revisões, cobertura e publicação
+
+- Distinguir período ainda não publicado, ausência confirmada na fonte, resposta inválida e falha de transporte. A checagem individual confirma ausência territorial. Resposta inválida ou falha de transporte deixa o lote pendente. Valor zero publicado permanece numérico.
+- Separar a descoberta incremental de períodos sem carga completa da releitura de períodos para revisão. Ao revisar uma referência antiga, identificar e recalcular as saídas dependentes. Registrar as mudanças de cobertura, inclusive quando a origem passa a indicar ausência.
+- Para cada publicação, registrar a configuração e os lotes ou versões de insumos efetivamente usados, inclusive os herdados de cargas anteriores. Guardar referências temporais, população elegível, extremos de normalização e unidades de referência junto ao ranking. O teste de reprodução deve reconstruir uma publicação anterior a partir da bronze após uma revisão na silver.
+- Sob o bloqueio de publicação, verificar a precedência da execução retomada em relação à última versão válida. Uma execução antiga só pode publicar após reconciliar insumos com a versão atual. Expor separadamente a última publicação válida e o estado da última tentativa.
+- Evidenciar no painel as referências distintas de população, crescimento e indústria. Preservar a mesma referência para todos os candidatos em cada critério. Exibir a cobertura usada no contexto mensal de câmbio e identificar quando faltam meses para o sinal.
+
+## Classificação das decisões
+
+O [registro de decisões](docs/decisions.md) documenta a classificação, as justificativas e o trabalho que pode avançar.
+
+| Classificação | Aplicação ao SPEC |
+|---|---|
+| Resolvida pelo PRD | D01 e D06. Aplicar ticket, turnos, critérios, pesos, filtros, metas e regra consolidada do sinal definidos no PRD. |
+| Decisão técnica | D05, D07 e D09–D12. Aplicar as regras de ordenação, agregação, pontuação, validação e publicação descritas nesta especificação. Detalhar os contratos e a linhagem conforme os grãos definidos. |
+| Dependente de exploração | D08 e D13. Verificar calendário de cotações e validar o ambiente de publicação. Os resultados de cobertura municipal e macro estão no relatório de exploração. |
+| Premissa complementar | D03–D04. Janela de cinco anos e anos da carga inicial registrados com evidência. |
+| Premissa complementar resolvida | D02. João Pessoa e Campina Grande foram autorizadas antes da execução do ranking e confirmadas no cadastro do IBGE. |
+
+## Evidências e contratos complementares
+
+- [Exploração das APIs](docs/api_exploration.md)
+- [Infraestrutura e publicação](docs/infrastructure.md)
+- [Contratos de dados](docs/data_contracts.md)
+- [Linhagem](docs/data_lineage.md)
+- [Estratégia de testes](docs/test_strategy.md)

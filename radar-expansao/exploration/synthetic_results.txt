@@ -1,0 +1,11 @@
+test_macro (__main__.ExpectedResults.test_macro) ... ok
+test_normalization_similarity_score (__main__.ExpectedResults.test_normalization_similarity_score) ... ok
+test_reference_configuration (__main__.ExpectedResults.test_reference_configuration) ... ok
+test_retroactive_threshold (__main__.ExpectedResults.test_retroactive_threshold) ... ok
+test_sensitivity (__main__.ExpectedResults.test_sensitivity) ... ok
+test_units_and_denominators (__main__.ExpectedResults.test_units_and_denominators) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK

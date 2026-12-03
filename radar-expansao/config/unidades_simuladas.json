@@ -1,0 +1,9 @@
+{
+  "natureza": "simulada",
+  "definida_antes_do_ranking": true,
+  "uf_ibge": "25",
+  "unidades": [
+    {"codigo_ibge": "2507507", "municipio": "João Pessoa"},
+    {"codigo_ibge": "2504009", "municipio": "Campina Grande"}
+  ]
+}
