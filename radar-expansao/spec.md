@@ -1,6 +1,6 @@
 # Radar de Expansão — Especificação técnica
 
-O Radar de Expansão recomenda ao dono ou diretor de expansão os dez municípios da Paraíba com maior potencial para a próxima unidade de uma rede fictícia de restaurantes populares 24 horas em polos industriais. A operação atende trabalhadores dos três turnos, motoristas e prestadores de serviço. Ticket de R$ 18–28 e duas unidades atuais são premissas simuladas do [PRD](prd.md). As etapas, tabelas e comandos abaixo descrevem a implementação planejada.
+O Radar de Expansão recomenda ao dono ou diretor de expansão os dez municípios da Paraíba com maior potencial para a próxima unidade de uma rede fictícia de restaurantes populares em polos industriais. A operação atende por três horas no café da manhã, três no almoço e três no jantar/ceia, totalizando nove horas de atendimento por dia. O público inclui trabalhadores dos três turnos, motoristas e prestadores de serviço. Ticket de R$ 18–28 e duas unidades atuais são premissas simuladas do [PRD](prd.md). As etapas, tabelas e comandos abaixo descrevem a implementação planejada.
 
 O dashboard publicado deve justificar o Top 3, detalhar o Top 10 e exibir o sinal econômico nacional. O ranking orienta a priorização municipal. A escolha do imóvel, o levantamento de empresas e refeitórios, a viabilidade financeira, o cardápio, a escala de turnos, os convênios e o PAT ficam para etapas posteriores. As fontes externas são IBGE e Banco Central.
 
@@ -105,7 +105,7 @@ As unidades simuladas são João Pessoa (2507507) e Campina Grande (2504009), au
 
 ### Bronze → silver
 
-1. Na bronze, preencher fonte, parâmetros, instante de coleta e resposta integral em JSONB para cada resposta JSON válida. Na silver, validar HTTP, formato JSON, variável, unidade, território e período. Preservar o corpo recebido mesmo se a validação falhar. Registrar a causa no lote e manter a execução pendente até corrigir a inconsistência.
+1. Na bronze, preencher fonte, parâmetros, instante de coleta e resposta integral em JSONB para cada resposta JSON válida. Na silver, validar HTTP, formato JSON, identidade da variável, unidade, território e período. Conferir o ID e o significado da série no catálogo e na resposta antes de usar cada valor. Para IPCA, confirmar a variável 63, o Brasil (N1, código 1) e o índice geral na classificação 315, categoria 7169, em `resultados[].classificacoes` antes de expandir as séries. Preservar o corpo recebido mesmo se a validação falhar. Registrar a causa no lote e manter a execução pendente até corrigir a inconsistência.
 2. Atualizar região, UF e município a partir de uma coleta territorial completa e preencher o calendário para as referências dos fatos. Preservar códigos históricos já conhecidos e marcar como inativos os ausentes do cadastro atual. Em cargas históricas, o catálogo atual delimita a descoberta inicial de códigos. Um código histórico confirmado pode ser incluído na dimensão antes de carregar suas observações.
 3. Expandir os campos de série da resposta em uma linha por município, ano e indicador. Converter população para pessoas inteiras e multiplicar PIB e VAB por 1.000 para obter reais correntes, usando aritmética decimal. Validar valores não negativos e a integridade das chaves.
 4. Representar valores especiais do IBGE ou ausências confirmadas com `valor=NULL` e status de ausência, mantendo o literal de origem quando existir. Preservar zeros publicados. Deduplicar valores idênticos pela chave natural e tratar valores conflitantes no mesmo lote como erro de validação.
@@ -113,14 +113,14 @@ As unidades simuladas são João Pessoa (2507507) e Campina Grande (2504009), au
 ### Silver → gold
 
 1. Agrupar observações por município e ano, projetar população e PIB e VAB em colunas e anexar nome do município e sigla da UF.
-2. Calcular `pib_per_capita_brl = pib_brl / populacao` apenas quando as duas séries têm dados no mesmo ano e a população é maior que zero. Exibir o resultado como cálculo do Radar, com a população estimada como denominador.
+2. Calcular `pib_per_capita_brl = pib_brl / populacao` apenas quando as duas séries têm dados no mesmo ano e a população é maior que zero. Exibir o resultado como cálculo do Radar, com a população estimada como denominador. Na visão corrente, usar o último ano comum válido de cada município e rotular separadamente as referências do PIB e do PIB per capita. No histórico, deixar o PIB per capita indisponível nos anos sem par válido.
 3. Publicar por `INSERT ... ON CONFLICT ... DO UPDATE`. Recalcular os pares município–ano impactados pelas observações e as linhas históricas afetadas por mudanças nas dimensões. Mostrar o ano de referência de cada série no Streamlit, mantendo o filtro de ano no histórico. Comparações temporais de PIB exibem valores nominais em reais correntes.
 
 ### Ranking municipal
 
 1. Selecionar o ano mais recente publicado para a população e o ano mais recente com abertura industrial para a Paraíba. Usar os mesmos anos para todos os municípios. Medir crescimento acumulado em cinco anos, `100 × (pop_atual / pop_base − 1)`, com `pop_base > 0`. A janela técnica de cinco anos foi validada para a carga inicial observada (2026 e 2021). Se o ano-base exato faltar, assinalar crescimento indisponível. O VAB setorial observado é de 2021. Descobrir os anos em cada carga.
 2. Aplicar os filtros do PRD. A população mínima é 30.000 e os municípios das duas unidades atuais são excluídos. Assinalar dados faltantes separadamente e omitir do ranking municípios sem os insumos de algum critério. Usar os dados das duas unidades atuais como referência de semelhança, independentemente do filtro de população. Se faltar o perfil de uma unidade ou houver menos de dez municípios pontuáveis, registrar a falha e manter o último ranking válido.
-3. Calcular os critérios a seguir. A participação industrial usa VAB total como denominador e exige denominador positivo. O VAB mede produção econômica. Contagem de fábricas, emprego, refeitórios e demanda por turno exigem verificação em campo.
+3. Calcular os critérios a seguir. A participação industrial usa o VAB industrial (5938/517) e o VAB total (5938/498) do mesmo município e ano, com denominador positivo. Tratar participação fora de 0% a 100% como inconsistência de dados, registrar a chave afetada e impedir seu uso no ranking até a resolução. O VAB mede produção econômica. Contagem de fábricas, emprego, refeitórios e demanda por turno exigem verificação em campo.
 
 | Critério | Medida | Peso |
 | --- | --- | --- |
@@ -136,13 +136,25 @@ As unidades simuladas são João Pessoa (2507507) e Campina Grande (2504009), au
 
 ### Sinal econômico nacional
 
-Usar o último mês fechado com dados disponíveis nos três indicadores e compará-lo ao mesmo mês do ano anterior. Para Selic, usar a última meta publicada até o fim de cada mês. Para o dólar, usar a média das cotações diárias da série SGS 10813. Para o IPCA, comparar as taxas acumuladas em 12 meses de cada mês selecionado. Compor 12 variações mensais consecutivas do IPCA obrigatório por capitalização, `100 × (produto(1 + taxa_mensal/100) − 1)`. Queda de cada indicador é favorável, igualdade é neutra e alta é desfavorável. Exibir os períodos, valores e variações, em pontos percentuais para Selic e IPCA e em R$/US$ para o dólar. Exigir histórico suficiente para as duas referências. Se faltar insumo, mostrar “dados insuficientes” com o motivo. Quando as fontes tiverem calendários diferentes, informar o último mês disponível de cada indicador e o mês comum usado na comparação.
+Usar o último mês fechado com dados disponíveis nos três indicadores e compará-lo ao mesmo mês do ano anterior. Determinar o fechamento pelo calendário de America/Sao_Paulo e exigir insumos válidos para ambos os meses. Para Selic, usar a última meta publicada até o fim de cada mês. Para o dólar, usar a média das cotações diárias da série SGS 10813. Para o IPCA, comparar as taxas acumuladas em 12 meses de cada mês selecionado. Compor 12 variações mensais consecutivas do IPCA geral por capitalização, `100 × (produto(1 + taxa_mensal/100) − 1)`. Queda de cada indicador é favorável, igualdade é neutra e alta é desfavorável. Exibir os períodos, valores e variações, em pontos percentuais para Selic e IPCA e em R$/US$ para o dólar. Exigir histórico suficiente para as duas referências. Se faltar insumo, mostrar “dados insuficientes” com o motivo. Quando as fontes tiverem calendários diferentes, informar o último mês disponível de cada indicador e o mês comum usado na comparação.
 
 - Dois ou três indicadores favoráveis → “favorável para expandir”.
 - Um indicador favorável → “cautela”.
 - Zero indicadores favoráveis → “esperar”.
 
 O sinal é comum a todas as cidades e fica fora do score. Exibir a leitura de juros para crédito, IPCA geral como contexto para custos e câmbio para equipamentos importados. Consultar a janela integral do mês fechado e guardar contagem e extremos das cotações válidas. A verificação de sessões esperadas permanece pendente de calendário aplicável.
+
+### Limitações temporais e tratamento
+
+| Indicador | Recorte comprovado na exploração inicial | Regra de tratamento |
+| --- | --- | --- |
+| População estimada (6579/9324) | Na amostra, 22 anos publicados entre 2001 e 2026, com lacunas em 2007, 2010, 2022 e 2023. Na sondagem estadual, 223 observações por ano em 2019, 2021, 2024, 2025 e 2026. | Descobrir períodos publicados em cada carga e aplicar a janela exata de cinco anos. Marcar crescimento indisponível se faltar o ano-base válido. Preservar os anos de referência e considerar revisões metodológicas e territoriais ao interpretar o histórico. |
+| PIB (5938/37) e PIB per capita | PIB de 2002 a 2023 na amostra e cobertura estadual em 2021–2023. O último ano comum com população estimada foi 2021 na amostra. | Exibir o PIB nominal no seu ano. Para PIB per capita, usar apenas pares do mesmo ano, com referência própria na visão corrente. |
+| VAB total e industrial (5938/498 e 5938/517) | Pares válidos de 2002 a 2021 na amostra e presença estadual em 2021. A sondagem estadual retornou ausência nos dois VABs em 2022–2023. | Descobrir o último ano com abertura industrial estadual pelos dois VABs. Guardar o literal de ausência setorial e distinguir essa condição de falha HTTP, timeout ou resposta inválida. |
+| IPCA geral (7060/63) | 24 valores mensais nacionais consecutivos de nov/2024 a out/2026. A referência comum demonstrada foi out/2026 em relação a out/2025. | Compor 12 taxas consecutivas para cada mês comparado. Manter o sinal como dados insuficientes se faltar uma taxa necessária. A composição de taxas mensais publicadas pode diferir do acumulado oficial por arredondamento. |
+| Meta Selic (SGS 432) e dólar compra (SGS 10813) | A extração inicial contém os dois meses de comparação e pontas parciais em dezembro. A completude do câmbio perante o calendário de sessões permanece em aberto. | Usar a última meta até o fim de cada mês, consultando a observação anterior à janela quando necessário. Fazer a média do câmbio sobre as cotações válidas na janela integral do mês fechado e registrar contagem e primeira e última datas. Não imputar dias sem cotação. |
+
+As observações históricas dos cinco municípios e as contagens estaduais têm escopos distintos. As referências da carga inicial são evidências datadas e devem ser redescobertas nas cargas seguintes. [Validação da exploração inicial](docs/validacao_exploracao.md)
 
 ## Carga inicial, atualização e reprocessamento
 
