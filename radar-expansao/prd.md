@@ -4,7 +4,7 @@
 
 ## Resumo executivo
 
-O Radar de Expansão vai indicar **os 10 municípios da Paraíba com maior potencial para a próxima unidade** de uma rede de restaurantes populares que funciona 24 horas ao lado de distritos industriais. O ranking prioriza cidades com forte presença industrial e população trabalhadora, e vem acompanhado de um sinal sobre o momento econômico para expandir.
+O Radar de Expansão vai indicar **os 10 municípios da Paraíba com maior potencial para a próxima unidade** de uma rede de restaurantes populares que funciona ao lado de distritos industriais por três horas em cada período de refeição. O ranking prioriza cidades com forte presença industrial e população trabalhadora, e vem acompanhado de um sinal sobre o momento econômico para expandir.
 
 - **Entrega principal:** Top 10 municípios com um score de potencial (0–100) e a nota de cada critério.
 - **Sinal de momento:** se juros, inflação e câmbio favorecem abrir agora ou esperar.
@@ -21,13 +21,13 @@ O cliente quer saber **em qual município da Paraíba abrir a próxima unidade, 
 
 ## 2. Quem é o cliente e qual é a vertical
 
-O cliente é uma rede de **restaurantes populares de comida caseira e reforçada para o trabalhador**, que abre suas unidades em distritos industriais e funciona 24 horas; a vertical é **franquia/rede de alimentação**. A rede é atendida pela Bússola Pública com o produto Radar de Expansão.
+O cliente é uma rede de **restaurantes populares de comida caseira e reforçada para o trabalhador**, que abre suas unidades em distritos industriais e atende por três horas em cada período de refeição. A vertical é **franquia/rede de alimentação**. A rede é atendida pela Bússola Pública com o produto Radar de Expansão.
 
 | Atributo | Definição para o projeto (premissa a validar) |
 | --- | --- |
 | Modelo | Restaurante popular de comida caseira e reforçada: prato feito, self-service e marmita |
 | Localização | Dentro ou ao lado de distritos e polos industriais |
-| Funcionamento | 24 horas, servindo as 3 refeições: café da manhã, almoço e jantar/ceia, acompanhando os turnos das fábricas |
+| Funcionamento | 3 horas para o café da manhã, 3 horas para o almoço e 3 horas para o jantar/ceia, acompanhando os turnos das fábricas (9 horas de atendimento por dia) |
 | Público-alvo | Trabalhadores da indústria de todos os turnos, motoristas e prestadores de serviço do entorno |
 | Ticket médio | R$ 18–28 por refeição (simulado) |
 | Formas de venda | Balcão, vale-refeição (PAT) e convênios com empresas sem refeitório próprio |
@@ -40,7 +40,7 @@ O dono sempre escolheu o local pela própria experiência (“onde tem fábrica,
 
 - **Muitas opções:** são 223 municípios e vários distritos industriais em expansão no estado (João Pessoa, Campina Grande, Conde, Patos, Sousa, Cajazeiras, Guarabira e o novo Distrito Industrial Metropolitano).
 - **Nem todo polo industrial serve:** indústria grande costuma ter refeitório próprio; o melhor mercado está onde há muitas empresas e trabalhadores que comem fora.
-- **Operação 24 horas é cara:** só se paga onde há movimento nos três turnos.
+- **Movimento nas três refeições:** a operação depende de demanda suficiente em cada período de atendimento.
 - **Momento ignorado:** juros altos encarecem a abertura, e a inflação dos alimentos aperta a margem de um prato de preço baixo.
 - **Dados existem, mas nunca foram cruzados:** IBGE e Banco Central publicam o necessário, sem nenhuma organização para essa decisão.
 
@@ -136,7 +136,7 @@ O maior risco de negócio é uma cidade industrial ter fábricas grandes com ref
 **Premissas**
 
 - Cliente, ticket e unidades atuais são simulados para o desafio.
-- A unidade funciona 24 horas e serve café da manhã, almoço e jantar/ceia.
+- A unidade atende por três horas em cada período de refeição (café da manhã, almoço e jantar/ceia), totalizando nove horas por dia.
 - O ranking escolhe o município; o distrito e o ponto exatos são definidos depois, em campo.
 
 **Riscos e mitigação**
