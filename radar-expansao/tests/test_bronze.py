@@ -69,6 +69,20 @@ class ContractsTest(unittest.TestCase):
         raw = ibge_payload(POP, "2021", {CODES[0]: "-"})
         self.assertEqual(ibge_values(raw, POP, "2021", CODES), {CODES[0]: "-"})
 
+    def test_vab_blank_unit_requires_setorial_absence(self):
+        for series in (VAB, IND):
+            absent = dict.fromkeys(CODES, "...")
+            raw = ibge_payload(series, "2022", absent)
+            raw[0]["unidade"] = ""
+            self.assertEqual(ibge_values(raw, series, "2022", CODES), absent)
+            raw[0]["resultados"][0]["series"][0]["serie"]["2022"] = "0"
+            with self.assertRaisesRegex(ValueError, "unidade divergente"):
+                ibge_values(raw, series, "2022", CODES)
+            raw = ibge_payload(series, "2022", absent)
+            raw[0]["unidade"] = "%"
+            with self.assertRaisesRegex(ValueError, "unidade divergente"):
+                ibge_values(raw, series, "2022", CODES)
+
     def test_conflicting_period_duplicates(self):
         with self.assertRaisesRegex(ValueError, "conflitantes"):
             decode('{"2021":"0", "2021":"-"}', strict=True)

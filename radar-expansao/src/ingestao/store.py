@@ -43,9 +43,10 @@ def connect(url):
 
 
 class Store:
-    def __init__(self, connection):
+    def __init__(self, connection, *, origin="oficial"):
         self.connection = connection
         self.execution = None
+        self.origin = origin
 
     def query(self, sql, **params):
         from sqlalchemy import text
@@ -66,17 +67,18 @@ class Store:
             with self.connection.begin():
                 if resume:
                     row = self.query(
-                        "SELECT status, configuracao FROM bronze.execucao WHERE id=:id",
-                        id=self.execution,
+                        "SELECT status, configuracao FROM bronze.execucao WHERE id=:id AND origem=:origin",
+                        id=self.execution, origin=self.origin,
                     ).mappings().one_or_none()
                     if row is None:
                         raise Pending("Execução desconhecida.")
                     config = row["configuracao"] if row["status"] != "aceita" else None
                 else:
                     self.query(
-                        """INSERT INTO bronze.execucao (id, modo, status, configuracao)
-                           VALUES (:id, :mode, 'executando', CAST(:config AS jsonb))""",
+                        """INSERT INTO bronze.execucao (id, modo, status, configuracao, origem)
+                           VALUES (:id, :mode, 'executando', CAST(:config AS jsonb), :origin)""",
                         id=self.execution, mode=config["modo"], config=json_text(config),
+                        origin=self.origin,
                     )
                 if config is not None:
                     self._finish("executando")
@@ -198,7 +200,8 @@ class Store:
         with self.connection.begin():
             return self.query(
                 """SELECT l.*
-                   FROM bronze.lote l JOIN bronze.execucao e ON e.id=l.execucao_id
+                   FROM bronze.lote_oficial l
+                   JOIN bronze.execucao_oficial e ON e.id=l.execucao_id
                    WHERE l.execucao_id <> :run AND l.fonte='IBGE' AND l.rota=:route
                      AND l.status='aceito' AND l.lote_pai_id IS NULL
                      AND l.aceito_em < (SELECT iniciada_em FROM bronze.execucao WHERE id=:run)

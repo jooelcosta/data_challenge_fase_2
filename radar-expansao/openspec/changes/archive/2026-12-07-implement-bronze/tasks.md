@@ -18,6 +18,6 @@
 - [x] 3.1 Aplicar limitação de chamadas, timeout, `Retry-After`, backoff e divisão persistida dos lotes. Testar o teto de tentativas, erro de parâmetro, retomada de filhos e falha persistente para um município com transporte e espera simulados.
 - [x] 3.2 Expor os comandos de carga inicial, incremental, revisão e retomada na CLI e documentar exemplos. Testar seleção de períodos incompletos e dos dois últimos publicados, revisão municipal e nacional em novo ID, reuso de lote aceito, rejeição de retomada simultânea do mesmo ID e saída diferente de zero com pendência.
 - [x] 3.3 Executar a suíte unitária e verificar em PostgreSQL de teste uma carga controlada com sucesso parcial, retomada e nova revisão. Registrar comandos, estados, proveniência dos lotes e evidência de que uma revisão preserva o lote aceito anterior.
-- [ ] 3.4 Em um Supabase de teste autorizado, aplicar o mesmo DDL e verificar TLS, gravação e leitura de um lote controlado e exclusão mútua após commit pelo modo de conexão usado pelo host. Registrar a evidência sem expor a URL nem as credenciais.
+- [x] 3.4 Em um Supabase de teste autorizado, aplicar o mesmo DDL e verificar TLS, gravação e leitura de um lote controlado e exclusão mútua após commit pelo modo de conexão usado pelo host. Registrar a evidência sem expor a URL nem as credenciais.
 
-[Evidências locais e pendências remotas](../../../docs/validacao_bronze.md)
+[Evidências de validação](../../../../docs/validacao_bronze.md)

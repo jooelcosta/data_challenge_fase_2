@@ -127,3 +127,17 @@ A retomada SHALL reutilizar o ID da execução e processar apenas o trabalho pen
 
 - **WHEN** o operador solicita nova leitura de um período municipal, mês de IPCA ou janela do SGS já aceitos
 - **THEN** a ingestão grava a nova coleta em outro ID de execução e mantém o lote aceito anterior acessível
+
+
+### Requirement: Contrato oficial de leitura para Silver
+
+A Silver SHALL consumir execuções e lotes exclusivamente pelas views
+`bronze.execucao_oficial` e `bronze.lote_oficial`. A publicação SHALL usar
+execuções e lotes aceitos e preservar a proveniência. O papel leitor SHALL
+ter `USAGE` no schema `bronze` e `SELECT` nas views e SHALL permanecer sem
+acesso às tabelas brutas da Bronze.
+
+#### Scenario: Evidência de integração simulada preservada
+
+- **WHEN** uma execução é simulada ou sua origem está sem classificação
+- **THEN** sua evidência permanece auditável nas tabelas brutas e fica fora das views oficiais, do histórico incremental e da retomada oficial

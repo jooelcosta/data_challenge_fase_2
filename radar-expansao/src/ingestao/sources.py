@@ -142,10 +142,10 @@ def numeric(value, monthly):
 def ibge_values(payload, series, period, codes):
     require(isinstance(payload, list) and len(payload) == 1, "lista de variáveis inválida")
     variable = payload[0]
+    unit = variable["unidade"]
     require(str(variable["id"]) == str(series.variable)
-            and variable["unidade"].casefold() == series.unit.casefold()
             and variable["variavel"].casefold() == series.name.casefold(),
-            "variável ou unidade divergente")
+            "variável divergente")
     results = variable["resultados"]
     require(isinstance(results, list) and results, "resultados IBGE inválidos")
     expected = set(codes)
@@ -173,6 +173,12 @@ def ibge_values(payload, series, period, codes):
                     "valor IBGE inválido")
             require(code not in values or values[code] == value, "valores IBGE conflitantes")
             values[code] = value
+    # O IBGE omite a unidade do VAB quando todas as observações retornadas
+    # são marcadores de ausência setorial. Os metadados mantêm Mil Reais.
+    unpublished_vab = (
+        series in (VAB, IND) and unit == "" and values and set(values.values()) == {"..."}
+    )
+    require(unit.casefold() == series.unit.casefold() or unpublished_vab, "unidade divergente")
     if series == IPCA:
         require(set(values) == expected, "Brasil ausente no IPCA")
     return values

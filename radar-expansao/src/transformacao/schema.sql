@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS bronze.execucao (
     referencias jsonb NOT NULL DEFAULT '{}'
 );
 
+ALTER TABLE bronze.execucao ADD COLUMN IF NOT EXISTS origem text NOT NULL
+    DEFAULT 'nao_classificada'
+    CHECK (origem IN ('oficial', 'simulada', 'nao_classificada'));
+
 CREATE TABLE IF NOT EXISTS bronze.lote (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     execucao_id uuid NOT NULL REFERENCES bronze.execucao (id),
@@ -42,4 +46,11 @@ CREATE TABLE IF NOT EXISTS bronze.lote (
 CREATE INDEX IF NOT EXISTS lote_pai_idx ON bronze.lote (execucao_id, lote_pai_id);
 CREATE INDEX IF NOT EXISTS lote_historico_idx ON bronze.lote (fonte, rota)
     WHERE status = 'aceito' AND lote_pai_id IS NULL;
+CREATE OR REPLACE VIEW bronze.execucao_oficial AS
+SELECT * FROM bronze.execucao WHERE origem = 'oficial';
+
+CREATE OR REPLACE VIEW bronze.lote_oficial AS
+SELECT l.* FROM bronze.lote l
+JOIN bronze.execucao_oficial e ON e.id = l.execucao_id;
+
 COMMIT;

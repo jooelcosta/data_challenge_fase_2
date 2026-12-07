@@ -2,7 +2,7 @@
 
 ## Context
 
-O projeto já tem um esqueleto em `src/`, um `requirements.txt` com Streamlit e um `.env.example` vazio. O [SPEC](../../../spec.md) define Python 3.12, PostgreSQL e os contratos de bronze. A [validação da exploração](../../../docs/validacao_exploracao.md) e os [contratos de dados](../../../docs/data_contracts.md) orientam as conferências. Os períodos observados servem como referências para testes, pois a carga consulta a disponibilidade a cada execução.
+O projeto já tem um esqueleto em `src/`, um `requirements.txt` com Streamlit e um `.env.example` vazio. O [SPEC](../../../../spec.md) define Python 3.12, PostgreSQL e os contratos de bronze. A [validação da exploração](../../../../docs/validacao_exploracao.md) e os [contratos de dados](../../../../docs/data_contracts.md) orientam as conferências. Os períodos observados servem como referências para testes, pois a carga consulta a disponibilidade a cada execução.
 
 ## Goals / Non-Goals
 

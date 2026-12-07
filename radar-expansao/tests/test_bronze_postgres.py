@@ -98,12 +98,14 @@ class PostgresTest(unittest.TestCase):
     def test_lock_survives_commit_with_controlled_read_write(self):
         if os.environ.get("BRONZE_REQUIRE_TLS") == "1":
             self.assertTrue(self.connection.connection.driver_connection.info.ssl_in_use)
+        self.store = Store(self.connection, origin="simulada")
+        self.client.store = self.store
         with self.store.run(None, CONFIG):
             run = self.store.execution
             self.get.return_value = response(200, ibge_payload(IPCA, "202610", {"1": "0.10"}))
             self.client.load(series_request(IPCA, "202610"), lambda x: x)
             with connect(TEST_URL) as second:
-                other = Store(second)
+                other = Store(second, origin="simulada")
                 with self.assertRaisesRegex(Pending, "em andamento"), other.run(run, None):
                     self.fail("bloqueio não foi mantido após o commit")
                 with second.begin():
@@ -111,7 +113,29 @@ class PostgresTest(unittest.TestCase):
                         "SELECT status, resposta FROM bronze.lote WHERE execucao_id=:run", run=run,
                     ).mappings().one()
                 self.assertEqual(result["status"], "aceito")
+                with second.begin():
+                    self.assertEqual(other.query(
+                        "SELECT count(*) FROM bronze.lote_oficial WHERE execucao_id=:run", run=run,
+                    ).scalar_one(), 0)
                 self.assertEqual(result["resposta"], ibge_payload(IPCA, "202610", {"1": "0.10"}))
+
+    def test_official_history_excludes_simulated_municipal_evidence(self):
+        simulated = Store(self.connection, origin="simulada")
+        simulated_collector = Collector(simulated, self.get, interval=0)
+        self.get.return_value = response(200, ibge_payload(POP, "2091", {CODES[0]: "1"}))
+        with simulated.run(None, CONFIG):
+            simulated_run = simulated.execution
+            simulated_collector.municipal(POP, "2091", (CODES[0],))
+        simulated_lot, = self.rows(simulated_run)
+
+        with self.assertRaisesRegex(Pending, "Execução desconhecida"):
+            with self.store.run(simulated_run, None):
+                self.fail("retomada oficial reutilizou execução simulada")
+
+        with self.store.run(None, CONFIG):
+            official = self.store.historical(series_request(POP, "2091", (CODES[0],)).route)
+            self.assertNotIn(simulated_lot["id"], {row["id"] for row in official})
+        self.assertEqual(self.rows(simulated_run), [simulated_lot])
 
     def test_split_persists_children_and_resumes_only_failed_singleton(self):
         failed = f"N6[{CODES[1]}]"

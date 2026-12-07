@@ -26,4 +26,4 @@ O escopo termina na ingestão bronze. Silver, gold, dashboard e n8n ficam para c
 
 Afeta `src/ingestao/`, o DDL bronze em `src/transformacao/schema.sql`, `requirements.txt`, `.env.example`, as instruções de execução e os testes. A operação depende de PostgreSQL e das APIs públicas do IBGE e do Banco Central.
 
-[PRD](../../../prd.md) · [SPEC](../../../spec.md) · [AGENTS](../../../agents.md) · [Validação da exploração](../../../docs/validacao_exploracao.md)
+[PRD](../../../../prd.md) · [SPEC](../../../../spec.md) · [AGENTS](../../../../agents.md) · [Validação da exploração](../../../../docs/validacao_exploracao.md)

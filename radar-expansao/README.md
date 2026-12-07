@@ -80,3 +80,8 @@ python -m src.ingestao --criar-schema
 BRONZE_TEST_DB_URL="$DB_URL" BRONZE_REQUIRE_TLS=1 PYTHONPATH=tests:. \
   python -m unittest test_bronze_postgres.PostgresTest.test_lock_survives_commit_with_controlled_read_write -v
 ```
+
+A consulta oficial da Bronze usa `bronze.execucao_oficial` e
+`bronze.lote_oficial`. Execuções de teste e execuções legadas sem proveniência
+classificada ficam fora dessas views, do incremental e da retomada da CLI.
+Conceda ao futuro papel leitor da Silver acesso às views oficiais.
