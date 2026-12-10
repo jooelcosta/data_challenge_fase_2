@@ -1,0 +1,1 @@
+pegue todas as alterações que nao foram commitadas, atualize a main, crie uma outra branch chamada feat/silver, jogue as alteracoes dentro dela e a ative para continuarmos o trabalho de criação da camada silver
