@@ -5,3 +5,4 @@ __pycache__/
 
 # Clone local da fase 1
 /referencias/data_challenge_fase_1/
+.DS_Store
