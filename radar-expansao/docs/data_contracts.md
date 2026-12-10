@@ -4,6 +4,21 @@ Complementa o [SPEC](../spec.md). Os tipos abaixo são PostgreSQL e orientam o f
 
 ## Bronze e silver
 
+### Entrada obrigatória da Silver
+
+A Silver deve ler execuções e lotes exclusivamente por
+`bronze.execucao_oficial` e `bronze.lote_oficial`, respectivamente. Para
+publicação, deve selecionar somente execuções e lotes aceitos e conservar
+os IDs de proveniência. Em um lote dividido, os dados vêm das respostas dos
+descendentes aceitos. Em uma checagem individual, conservar também a
+evidência de ausência ou o retorno válido do filho.
+
+O papel de serviço da Silver deve receber `USAGE` no schema `bronze` e
+`SELECT` nas duas views oficiais. O papel deve ter acesso de leitura às
+tabelas brutas bloqueado, inclusive por herança e concessões a `PUBLIC`.
+O provisionamento e o teste desse papel são entregáveis da futura Silver.
+
+
 | Entidade | Identidade e tipo | Invariantes |
 |---|---|---|
 | Execução e lote bronze | `execucao.id uuid`, `lote.id bigint`, único por execução e chave canônica | Chave deriva de fonte, rota e parâmetros normalizados. Cada lote registra fonte, parâmetros `jsonb`, HTTP e coleta `timestamptz`. A resposta integral válida fica em `jsonb` e o texto original é preservado. Uma revisão usa uma nova execução. Um lote aceito permanece imutável |
