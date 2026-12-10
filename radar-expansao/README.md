@@ -85,3 +85,21 @@ A consulta oficial da Bronze usa `bronze.execucao_oficial` e
 `bronze.lote_oficial`. Execuções de teste e execuções legadas sem proveniência
 classificada ficam fora dessas views, do incremental e da retomada da CLI.
 Conceda ao futuro papel leitor da Silver acesso às views oficiais.
+
+### Carga Silver
+
+Com uma identidade de implantação, aplique `src/transformacao/schema.sql` (Bronze),
+`src/transformacao/silver.sql` e `src/transformacao/silver_role.sql`, nessa ordem.
+Configure a autenticação do papel `radar_silver` no PostgreSQL e sua URL em
+`SILVER_DB_URL`. No Supabase, use TLS e conexão direta ou Session Pooler.
+Confirme que o papel consegue ler as duas views oficiais da Bronze e que a
+leitura direta de `bronze.execucao` e `bronze.lote` retorna permissão negada.
+
+```sh
+python -m src.transformacao --execucao UUID_BRONZE_INICIAL --execucao UUID_BRONZE_REVISAO
+```
+
+Substitua os UUIDs pelos de execuções oficiais aceitas. Repita a opção para
+cargas adicionais. O resultado informa o ID da carga Silver. Consulte
+`silver.carga` para o manifesto de sucesso ou o diagnóstico de falha. A
+publicação é transacional e revisões parciais preservam as demais chaves.
