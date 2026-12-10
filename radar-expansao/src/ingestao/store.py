@@ -203,7 +203,7 @@ class Store:
                    FROM bronze.lote_oficial l
                    JOIN bronze.execucao_oficial e ON e.id=l.execucao_id
                    WHERE l.execucao_id <> :run AND l.fonte='IBGE' AND l.rota=:route
-                     AND l.status='aceito' AND l.lote_pai_id IS NULL
+                     AND e.status='aceita' AND l.status='aceito' AND l.lote_pai_id IS NULL
                      AND l.aceito_em < (SELECT iniciada_em FROM bronze.execucao WHERE id=:run)
                    ORDER BY e.iniciada_em DESC, l.execucao_id, l.id""",
                 run=self.execution, route=route,

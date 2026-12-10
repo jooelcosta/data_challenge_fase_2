@@ -1,4 +1,4 @@
-"""CLI de publicação da Silver."""
+"""CLI de publicação Silver e Gold."""
 
 import argparse
 import os
@@ -10,13 +10,16 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from src.ingestao.store import Pending, connect
 
+from .gold_publish import publish_joint
 from .publish import Publisher
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Publicar lotes Bronze oficiais na Silver.")
     parser.add_argument("--execucao", action="append", type=UUID, required=True)
+    parser.add_argument("--gold", action="store_true", help="Publicar Silver e Gold juntas.")
     args = parser.parse_args(argv)
+    layer = "Gold" if args.gold else "Silver"
     load_dotenv()
     url = os.environ.get("SILVER_DB_URL", "").strip()
     if not url:
@@ -24,14 +27,20 @@ def main(argv=None):
         return 1
     try:
         with connect(url) as connection:
-            load_id = Publisher(connection).publish(args.execucao)
+            if args.gold:
+                publication, state = publish_joint(connection, args.execucao)
+            else:
+                load_id = Publisher(connection).publish(args.execucao)
     except Pending as exc:
-        print(f"Silver falha | execuções {', '.join(map(str, args.execucao))} | {exc}", file=sys.stderr)
+        print(f"{layer} falha | execuções {', '.join(map(str, args.execucao))} | {exc}", file=sys.stderr)
         return 1
     except (SQLAlchemyError, ValueError):
-        print("Silver falha | conexão PostgreSQL indisponível ou inválida.", file=sys.stderr)
+        print(f"{layer} falha | conexão PostgreSQL indisponível ou inválida.", file=sys.stderr)
         return 1
-    print(f"Silver aceita | carga {load_id} | execuções {', '.join(map(str, args.execucao))}")
+    if args.gold:
+        print(f"Gold {state} | publicação {publication}")
+    else:
+        print(f"Silver aceita | carga {load_id} | execuções {', '.join(map(str, args.execucao))}")
     return 0
 
 

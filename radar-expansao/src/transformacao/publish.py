@@ -1,16 +1,19 @@
 """Publicação transacional da Silver a partir das views oficiais."""
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
+from hashlib import sha256
 from uuid import uuid4
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.ingestao.sources import MUNICIPALITIES, POP, STATES
+from src.ingestao.sources import MUNICIPALITIES, POP, STATES, parse_periods
 from src.ingestao.store import Pending, json_text
 
-from .normalize import Batch, InvalidLot, municipality_catalog, normalize, region_catalog, validate
+from .normalize import (
+    Batch, InvalidLot, SGS_ROUTE, municipality_catalog, normalize, payload, region_catalog, validate,
+)
 
 VERSION = "1"
 LOCK = 641009513
@@ -122,7 +125,13 @@ class Publisher:
                     self.catalog(row, batch)
                     break
             normalize(rows, self.dependency, lambda row: self.catalog(row, batch), batch)
+            for row in rows:
+                if row["rota"].endswith("/periodos"):
+                    validate(row, lambda lot: parse_periods(
+                        payload(lot), lot["rota"].endswith("/7060/periodos")))
+                    batch.used.add(row["id"])
             result.used.update(batch.used)
+            result.sgs_counts.update(batch.sgs_counts)
             result.catalogs.extend(batch.catalogs)
             result.municipal.update(batch.municipal)
             result.macro.update(batch.macro)
@@ -232,26 +241,71 @@ class Publisher:
             )
             """, data=json_text(serializable))
 
+    def evidence(self, batch):
+        # A CLI Silver também funciona durante a implantação anterior à migração auxiliar.
+        if self.query("SELECT to_regclass('silver.evidencia')").scalar_one() is None:
+            return
+        rows = []
+        for lot in sorted(batch.used):
+            row = self.lots[lot]
+            route, params = row["rota"], row["parametros"]
+            periods = None
+            start = end = None
+            if route.endswith("/periodos"):
+                periods = sorted(parse_periods(payload(row), route.endswith("/7060/periodos")))
+            if SGS_ROUTE.fullmatch(route):
+                start, end = (datetime.strptime(params[key], "%d/%m/%Y").date()
+                              for key in ("dataInicial", "dataFinal"))
+            body = row["corpo"]
+            rows.append(dict(lote_id=lot, execucao_bronze_id=str(row["execucao_id"]), rota=route,
+                             parametros=params, lote_pai_id=row["lote_pai_id"], periodos=periods,
+                             sha256=sha256(body.encode()).hexdigest() if body is not None else None,
+                             janela_inicio=str(start) if start else None,
+                             janela_fim=str(end) if end else None,
+                             sgs_observacoes=batch.sgs_counts.get(lot),
+                             precedencia=row["iniciada_em"].isoformat()))
+        self.query("""
+            INSERT INTO silver.evidencia
+            SELECT * FROM jsonb_populate_recordset(NULL::silver.evidencia,CAST(:rows AS jsonb))
+            ON CONFLICT DO NOTHING
+            """, rows=json_text(rows))
+        self.many("""
+            INSERT INTO silver.dependencia_evidencia VALUES (:run,:route,:lot)
+            ON CONFLICT DO NOTHING
+            """, [dict(run=run, route=route, lot=row["id"])
+                  for (run, route), row in self.dependencies.items() if row["id"] in batch.used])
+        self.many("""
+            INSERT INTO silver.cadastro_evidencia VALUES (:municipal,:state)
+            ON CONFLICT DO NOTHING
+            """, [dict(municipal=lot, state=entry[2]) for lot, entry in self.catalogs.items()])
+
+    def lock(self):
+        self.query("SELECT pg_advisory_xact_lock(:key)", key=LOCK)
+
+    def write(self, ids, load_id):
+        batch = self.collect(ids)
+        self.geography(batch.catalogs)
+        self.facts(batch)
+        self.evidence(batch)
+        manifest = dict(
+            lotes=sorted(batch.used),
+            configuracoes=self.runs | {
+                str(self.lots[lot]["execucao_id"]): self.lots[lot]["configuracao"]
+                for lot in sorted(batch.used)
+            },
+        )
+        self.query("""
+            INSERT INTO silver.carga (id,execucoes,versao,status,manifesto)
+            VALUES (:id,:runs,:version,'aceita',CAST(:manifest AS jsonb))
+            """, id=load_id, runs=ids, version=VERSION, manifest=json_text(manifest))
+
     def publish(self, ids):
         ids = list(dict.fromkeys(ids))
         load_id = uuid4()
         try:
             with self.connection.begin():
-                self.query("SELECT pg_advisory_xact_lock(:key)", key=LOCK)
-                batch = self.collect(ids)
-                self.geography(batch.catalogs)
-                self.facts(batch)
-                manifest = dict(
-                    lotes=sorted(batch.used),
-                    configuracoes=self.runs | {
-                        str(self.lots[lot]["execucao_id"]): self.lots[lot]["configuracao"]
-                        for lot in sorted(batch.used)
-                    },
-                )
-                self.query("""
-                    INSERT INTO silver.carga (id,execucoes,versao,status,manifesto)
-                    VALUES (:id,:runs,:version,'aceita',CAST(:manifest AS jsonb))
-                    """, id=load_id, runs=ids, version=VERSION, manifest=json_text(manifest))
+                self.lock()
+                self.write(ids, load_id)
         except (InvalidLot, Pending, SQLAlchemyError) as exc:
             reason = str(exc) if isinstance(exc, (Pending, InvalidLot)) else "falha PostgreSQL na carga"
             lot = exc.lot_id if isinstance(exc, InvalidLot) else None

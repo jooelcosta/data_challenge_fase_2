@@ -1,3 +1,5 @@
+## Prompt original
+
 Crie a proposta OpenSpec da change implement-bronze.
 
 
@@ -43,3 +45,23 @@ Gere os artefatos de planejamento do OpenSpec, incluindo proposta, especificaç�
 
 
 Não inicie a implementação até que eu revise a proposta.
+
+## Resposta da IA
+
+Criei a change OpenSpec `implement-bronze`. Os quatro artefatos de planejamento estão prontos para revisão e passaram em `openspec validate implement-bronze --strict`.
+
+- [Proposta](/Users/mac/www/data_challenge_fase_2/radar-expansao/openspec/changes/implement-bronze/proposal.md) — objetivo, escopo e impactos.
+- [Especificação](/Users/mac/www/data_challenge_fase_2/radar-expansao/openspec/changes/implement-bronze/specs/ingestao-bronze/spec.md) — contratos de coleta, descoberta de períodos, preservação das respostas e recuperação por lote.
+- [Design técnico](/Users/mac/www/data_challenge_fase_2/radar-expansao/openspec/changes/implement-bronze/design.md) — ambiente Python, PostgreSQL, clientes IBGE e BCB e decisões de persistência e retomada.
+- [Tarefas](/Users/mac/www/data_challenge_fase_2/radar-expansao/openspec/changes/implement-bronze/tasks.md) — implementação e testes, com critérios de verificação por tarefa.
+
+O plano distingue períodos publicados de períodos com dados por variável, conforme a exploração mostrou para PIB e VAB em 2022 e 2023. O design propõe guardar a resposta HTTP mais recente de cada lote até o aceite, com contador acumulado de tentativas, e criar uma nova execução para cada revisão explícita.
+
+A implementação aguarda sua revisão. Silver, gold, dashboard e n8n ficam fora do escopo da change.
+
+## Ajustes necessários — revisão humana
+
+- Ajustes solicitados:
+- Motivo dos ajustes:
+- Resultado após os ajustes:
+- Status da revisão: Pendente.

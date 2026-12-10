@@ -1,3 +1,5 @@
+## Prompt original
+
 A implementação da camada bronze foi revisada e está aprovada para a etapa de validação com dados reais.
 
 
@@ -30,7 +32,7 @@ Não implemente a camada silver, não altere o PRD, não exponha credenciais e n
 
 Registre integralmente os prompts e as respostas na pasta prompts/.
 
-## Resposta
+## Resposta da IA
 
 A carga reduzida e a carga inicial completa com dados reais foram aceitas no Supabase. Os **223 municípios da Paraíba** têm valores válidos nas quatro referências do ranking, incluindo Campina Grande e João Pessoa.
 
@@ -46,3 +48,10 @@ A retomada resolveu 12 falhas de validação do VAB no mesmo ID. O IBGE retornou
 Conferi os 126 lotes oficiais, incluindo a correspondência do corpo com o JSON armazenado e a identidade das requisições. Na reduzida, conferi também o SHA-256 dos bytes recebidos. O lote simulado foi preservado e excluído do histórico oficial, da retomada oficial e das views de leitura da futura Silver.
 
 A change permanece aberta para validação humana. [Resultados e consultas SQL executadas](/Users/mac/www/data_challenge_fase_2/radar-expansao/docs/validacao_bronze.md)
+
+## Ajustes necessários — revisão humana
+
+- Ajustes solicitados:
+- Motivo dos ajustes:
+- Resultado após os ajustes:
+- Status da revisão: Pendente.

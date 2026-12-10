@@ -2,7 +2,7 @@
 
 ## Registro de prompts
 
-Para cada nova mensagem do usuário sobre este projeto, crie um arquivo Markdown em `radar-expansao/prompts/` como parte do atendimento, inclusive para perguntas e instruções complementares. Se já estiver na pasta `radar-expansao/`, use `prompts/`.
+Para cada nova mensagem do usuário sobre este projeto, crie um arquivo Markdown em `radar-expansao/prompts/` como parte do atendimento, inclusive para perguntas e instruções complementares. O formato deve ser: PROMPT: (informar o prompt enviado), RESPOSTA ENTREGUE PELA IA: (informar a resposta que foi gerada), AJUSTES REALIZADOS: (em branco). Se já estiver na pasta `radar-expansao/`, use `prompts/`.
 
 Use o formato `NNN-descricao-curta.md`, com o próximo número disponível e uma descrição em português. Registre uma mensagem por arquivo, preservando o texto e as quebras de linha. Substitua senhas, tokens e outras credenciais por `[redigido]`. Preserve os registros anteriores.
 

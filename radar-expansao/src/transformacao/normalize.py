@@ -150,6 +150,7 @@ class Batch:
     municipal: dict = field(default_factory=dict)
     macro: dict = field(default_factory=dict)
     used: set = field(default_factory=set)
+    sgs_counts: dict = field(default_factory=dict)
 
 
 def add_fact(row, target, key, value, literal, lot_id):
@@ -195,7 +196,9 @@ def normalize(rows, dependency, catalog, batch):
             batch.used.add(row["id"])
         elif sgs_match:
             code = sgs_match[1]
-            for day, raw in validate(row, sgs, code).items():
+            values = validate(row, sgs, code)
+            batch.sgs_counts[row["id"]] = len(values)
+            for day, raw in values.items():
                 add_fact(row, batch.macro, ("BCB", code, day), Decimal(raw), raw, row["id"])
             batch.used.add(row["id"])
         elif route not in {STATES, MUNICIPALITIES} and not re.fullmatch(

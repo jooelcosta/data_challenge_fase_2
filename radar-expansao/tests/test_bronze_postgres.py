@@ -137,6 +137,23 @@ class PostgresTest(unittest.TestCase):
             self.assertNotIn(simulated_lot["id"], {row["id"] for row in official})
         self.assertEqual(self.rows(simulated_run), [simulated_lot])
 
+    def test_history_requires_accepted_official_execution(self):
+        request = series_request(POP, "2092", (CODES[0],))
+        self.get.return_value = response(200, ibge_payload(POP, "2092", {CODES[0]: "1"}))
+        with self.assertRaises(Pending), self.store.run(None, CONFIG):
+            pending_run = self.store.execution
+            self.client.municipal(POP, "2092", (CODES[0],))
+            raise Pending("outra requisição pendente")
+        with self.store.run(None, CONFIG):
+            accepted_run = self.store.execution
+            self.client.municipal(POP, "2092", (CODES[0],))
+        pending_lot, = self.rows(pending_run)
+        accepted_lot, = self.rows(accepted_run)
+        self.assertEqual(pending_lot["status"], "aceito")
+        with self.store.run(None, CONFIG):
+            history = self.store.historical(request.route)
+        self.assertEqual([row["id"] for row in history], [accepted_lot["id"]])
+
     def test_split_persists_children_and_resumes_only_failed_singleton(self):
         failed = f"N6[{CODES[1]}]"
         def transport(url, params, **_):

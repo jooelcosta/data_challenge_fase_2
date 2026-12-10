@@ -8,7 +8,16 @@ END
 $$;
 GRANT USAGE ON SCHEMA bronze, silver TO radar_silver;
 GRANT SELECT ON bronze.execucao_oficial, bronze.lote_oficial TO radar_silver;
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA silver TO radar_silver;
+GRANT SELECT, INSERT, UPDATE ON silver.regiao, silver.uf, silver.municipio, silver.calendario,
+    silver.indicador, silver.observacao, silver.observacao_macro, silver.carga TO radar_silver;
+DO $$
+BEGIN
+    IF to_regclass('silver.evidencia') IS NOT NULL THEN
+        GRANT SELECT, INSERT ON silver.evidencia, silver.cadastro_evidencia,
+            silver.dependencia_evidencia TO radar_silver;
+    END IF;
+END
+$$;
 DO $$
 BEGIN
     IF EXISTS (

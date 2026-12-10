@@ -29,6 +29,10 @@ O provisionamento e o teste desse papel são entregáveis da futura Silver.
 
 Estados de observação: `observado` exige número válido, inclusive zero. `ausente_origem` exige nulo e evidência, como marcador publicado ou confirmação de ausência. Período ainda não publicado é estado de cobertura, sem observação inventada. Resposta inválida, conflito no lote e falha de transporte são estados operacionais e impedem validar o lote. Duplicatas idênticas convergem pela chave natural. Uma ausência revisada substitui o valor corrente somente quando confirmada. Preservar a proveniência da versão anterior na publicação que a utilizou.
 
+### Evidências auxiliares Silver
+
+`silver.evidencia(lote_id bigint)` identifica lote Bronze oficial aceito em execução aceita. Guarda o UUID Bronze, rota, parâmetros, lote pai opcional, SHA-256 do corpo quando disponível, catálogo de períodos e, para SGS, intervalo consultado e quantidade de observações devolvidas, inclusive zero. A precedência operacional ordena os catálogos quando há revisão. `silver.cadastro_evidencia` vincula o lote municipal ao lote de UFs. `silver.dependencia_evidencia` vincula execução Bronze e rota ao lote oficial validado pelo normalizador. A CLI Silver pode repovoar essas tabelas a partir das execuções existentes.
+
 ## Gold
 
 | Saída | Chave e campos | Regra |
@@ -41,3 +45,11 @@ Estados de observação: `observado` exige número válido, inclusive zero. `aus
 | `validacao_ranking` | `(execucao_id uuid,cenario text)`. Pesos e posições das unidades `jsonb`, interseção Top 10 `integer`, resultado e motivo `text` | Interseção de 0 a 10 nos cenários de sensibilidade. Posições só para retroativo aplicável |
 
 Publicação usa uma transação para atualizar as tabelas correntes e o identificador da última versão válida. As saídas por execução retêm a história. O dashboard lê as saídas da mesma publicação sob uma visão consistente. O [registro de linhagem](data_lineage.md) detalha como reconstruir os insumos.
+
+### Controle e representação
+
+- `gold.publicacao(id uuid)` guarda `carga_silver_id` como FK de promoção, `hash_insumos`, horário de publicação e manifesto. O manifesto associa os lotes às cargas Silver disponíveis e registra configurações, versões, referências, calibragem, fatos, dimensões e dependências.
+- `gold.ativa` contém uma única linha com FK para a publicação ativa. O `execucao_id` das tabelas de ranking, sinal e validação referencia `gold.publicacao.id`.
+- `gold.tentativa(id uuid)` registra os UUIDs Bronze solicitados, estado, horário, erro sanitizado e, em caso de sucesso ou de operação sem novidade, FKs para a carga Silver e para a publicação Gold. As saídas correntes são atualizadas no mesmo commit.
+- `medidas` contém unidade, ano, ano-base quando aplicável, estado e IDs de lote. `gold.contexto_macro` contém as referências e lotes das janelas cambiais, das 12 taxas de IPCA e da meta Selic vigente. `gold.sinal_economico` preserva em colunas `numeric` os valores anterior, atual e da variação de cada série, mais suas tendências e os estados de lacuna.
+- Valores racionais usados na ordenação permanecem exatos durante o cálculo. Os campos numéricos persistidos usam pelo menos 60 dígitos significativos na conversão de quocientes para decimal. Os valores numéricos nos detalhes JSON são serializados como texto decimal e os insumos numéricos do manifesto como fração canônica. Os horários operacionais e os UUIDs de tentativa e carga ficam fora do hash. O último mês em que há intervalo fechado disponível representa a referência temporal servida.
