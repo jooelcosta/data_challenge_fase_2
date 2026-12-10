@@ -4,10 +4,14 @@
 
 **Resultado.** Publicação técnica concluída. Os 32 cenários preservaram os dez municípios do Top 10. As duas unidades simuladas ficaram no terço superior. O sinal econômico foi favorável para expandir.
 
+## Aprovação humana
+
+Em 10/12/2026, a validação humana foi concluída por auditoria independente dos CSVs exportados da Silver e da Gold. Foram recalculados e aprovados a elegibilidade, a normalização min-max, as notas dos critérios, os scores, a ordenação do ranking, os 32 cenários de sensibilidade, a validação retroativa, os indicadores municipais, as agregações macroeconômicas e o sinal econômico.
+
 ## Testes e confronto com os requisitos
 
 - `python -m unittest discover -s tests -v` executou **46 testes**, todos aprovados e sem skips, em quatro bancos descartáveis PostgreSQL 17.9. O transporte das integrações Bronze foi controlado. O teste Gold verificou rollback entre escrita e promoção, preservação da última versão válida, idempotência, concorrência, precedência de execução antiga, revisão com ausência e reprodução em banco separado.
-- `openspec validate implement-gold --strict` passou. As 18 tarefas estão concluídas. A change permanece aberta para revisão humana.
+- `openspec validate implement-gold --strict` passou. As 18 tarefas estão concluídas. As quatro especificações Gold foram integradas às especificações principais. O OpenSpec validou as seis especificações do projeto e arquivou a [change](../openspec/changes/archive/2026-12-10-implement-gold/).
 - A revisão do PRD, SPEC, AGENTS, contratos e deltas confirmou o piso inclusivo de 30 mil, a exclusão das duas unidades, os cinco pesos aprovados e o sinal econômico fora do score. Os seis grãos foram confrontados com as chaves do DDL e o SQL de conferência retornou zero duplicatas.
 - A regressão da Bronze confirma que lote histórico aceito só é reutilizado quando a execução oficial também está aceita. Os metadados Silver usam os lotes Bronze existentes, incluindo períodos publicados, janelas e os lotes de cadastro. A publicação tem UUID próprio e permissões específicas. A reexecução com os mesmos insumos preservou a publicação ativa.
 - A primeira tentativa oficial expôs uma falha de tipo em critérios não constantes: o min-max dividia uma fração por `Decimal`. Antes da repetição, o Supabase mostrou zero publicações Gold, zero evidências Silver novas e os mesmos 5.575 fatos municipais e 1.254 nacionais. A normalização passou a converter os operandos antes da subtração e da divisão. Uma regressão com dados decimais não constantes passou antes da nova publicação.
@@ -150,4 +154,3 @@ FROM gold.tentativa ORDER BY registrada_em DESC LIMIT 2;
 - A falha de tipo da primeira tentativa ocorreu antes da promoção e foi revertida. A exceção de tipo escapou do tratador original e, por isso, a primeira tentativa não consta na tabela operacional. O tratador corrigido registra falhas desse tipo. A versão corrigida publicou e foi reexecutada sem novidade.
 - A cobertura por sessões esperadas do calendário cambial segue pendente. As médias usam a cobertura das janelas oficiais armazenadas e as cotações observadas, sem imputação.
 - O retroativo avalia unidades simuladas. O critério de aceite usa o terço superior, mesmo quando os resultados observados ficam abaixo dessa meta.
-- A revisão humana da homologação e o arquivamento continuam pendentes.
