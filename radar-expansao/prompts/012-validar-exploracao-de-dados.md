@@ -1,3 +1,5 @@
+## Prompt original
+
 Atue como revisor técnico da etapa de exploração de dados do projeto Radar de Expansão.
 
 
@@ -77,10 +79,17 @@ Não altere o PRD, o SPEC ou o notebook nesta etapa. Não implemente funcionalid
 
 Registre integralmente este prompt e sua resposta na pasta prompts/.
 
-## Resposta
+## Resposta da IA
 
 **A exploração inicial pode ser encerrada e a primeira change do OpenSpec pode começar.** Os dados sustentam os cinco critérios do ranking e o sinal econômico nacional. A sondagem estadual registrou 223 perfis completos e 17 candidatos pontuáveis após os filtros. A estabilidade do Top 10 e a posição retroativa das duas unidades ainda precisam ser demonstradas com o ranking implementado.
 
 O erro crítico está no notebook. Ele usou o VAB agropecuário (513) como denominador da participação industrial. A consulta complementar ao VAB total (498) confirmou a sobreposição com o VAB industrial de 2002 a 2021 nas cinco cidades da amostra. A sondagem estadual confirma 2021 como o último ano industrial válido. João Pessoa e Campina Grande têm os insumos para semelhança, e o histórico macroeconômico permite comparar outubro de 2026 com outubro de 2025.
 
 O [parecer técnico](/Users/mac/www/data_challenge_fase_2/radar-expansao/docs/validacao_exploracao.md) reúne a tabela consolidada, a consulta complementar e os ajustes propostos para o SPEC, incluindo o horário de operação conforme o PRD e a validação explícita das séries. O prompt e a resposta estão no [registro da revisão](/Users/mac/www/data_challenge_fase_2/radar-expansao/prompts/012-validar-exploracao-de-dados.md).
+
+## Ajustes necessários — revisão humana
+
+- Ajustes solicitados:
+- Motivo dos ajustes:
+- Resultado após os ajustes:
+- Status da revisão: Pendente.

@@ -1,0 +1,224 @@
+codigo_ibge,codigo_uf,nome,ativo
+2500106,25,Água Branca,t
+2500205,25,Aguiar,t
+2500304,25,Alagoa Grande,t
+2500403,25,Alagoa Nova,t
+2500502,25,Alagoinha,t
+2500536,25,Alcantil,t
+2500577,25,Algodão de Jandaíra,t
+2500601,25,Alhandra,t
+2500700,25,São João do Rio do Peixe,t
+2500734,25,Amparo,t
+2500775,25,Aparecida,t
+2500809,25,Araçagi,t
+2500908,25,Arara,t
+2501005,25,Araruna,t
+2501104,25,Areia,t
+2501153,25,Areia de Baraúnas,t
+2501203,25,Areial,t
+2501302,25,Aroeiras,t
+2501351,25,Assunção,t
+2501401,25,Baía da Traição,t
+2501500,25,Bananeiras,t
+2501534,25,Baraúna,t
+2501575,25,Barra de Santana,t
+2501609,25,Barra de Santa Rosa,t
+2501708,25,Barra de São Miguel,t
+2501807,25,Bayeux,t
+2501906,25,Belém,t
+2502003,25,Belém do Brejo do Cruz,t
+2502052,25,Bernardino Batista,t
+2502102,25,Boa Ventura,t
+2502151,25,Boa Vista,t
+2502201,25,Bom Jesus,t
+2502300,25,Bom Sucesso,t
+2502409,25,Bonito de Santa Fé,t
+2502508,25,Boqueirão,t
+2502607,25,Igaracy,t
+2502706,25,Borborema,t
+2502805,25,Brejo do Cruz,t
+2502904,25,Brejo dos Santos,t
+2503001,25,Caaporã,t
+2503100,25,Cabaceiras,t
+2503209,25,Cabedelo,t
+2503308,25,Cachoeira dos Índios,t
+2503407,25,Cacimba de Areia,t
+2503506,25,Cacimba de Dentro,t
+2503555,25,Cacimbas,t
+2503605,25,Caiçara,t
+2503704,25,Cajazeiras,t
+2503753,25,Cajazeirinhas,t
+2503803,25,Caldas Brandão,t
+2503902,25,Camalaú,t
+2504009,25,Campina Grande,t
+2504033,25,Capim,t
+2504074,25,Caraúbas,t
+2504108,25,Carrapateira,t
+2504157,25,Casserengue,t
+2504207,25,Catingueira,t
+2504306,25,Catolé do Rocha,t
+2504355,25,Caturité,t
+2504405,25,Conceição,t
+2504504,25,Condado,t
+2504603,25,Conde,t
+2504702,25,Congo,t
+2504801,25,Coremas,t
+2504850,25,Coxixola,t
+2504900,25,Cruz do Espírito Santo,t
+2505006,25,Cubati,t
+2505105,25,Cuité,t
+2505204,25,Cuitegi,t
+2505238,25,Cuité de Mamanguape,t
+2505279,25,Curral de Cima,t
+2505303,25,Curral Velho,t
+2505352,25,Damião,t
+2505402,25,Desterro,t
+2505501,25,Vista Serrana,t
+2505600,25,Diamante,t
+2505709,25,Dona Inês,t
+2505808,25,Duas Estradas,t
+2505907,25,Emas,t
+2506004,25,Esperança,t
+2506103,25,Fagundes,t
+2506202,25,Frei Martinho,t
+2506251,25,Gado Bravo,t
+2506301,25,Guarabira,t
+2506400,25,Gurinhém,t
+2506509,25,Gurjão,t
+2506608,25,Ibiara,t
+2506707,25,Imaculada,t
+2506806,25,Ingá,t
+2506905,25,Itabaiana,t
+2507002,25,Itaporanga,t
+2507101,25,Itapororoca,t
+2507200,25,Itatuba,t
+2507309,25,Jacaraú,t
+2507408,25,Jericó,t
+2507507,25,João Pessoa,t
+2507606,25,Juarez Távora,t
+2507705,25,Juazeirinho,t
+2507804,25,Junco do Seridó,t
+2507903,25,Juripiranga,t
+2508000,25,Juru,t
+2508109,25,Lagoa,t
+2508208,25,Lagoa de Dentro,t
+2508307,25,Lagoa Seca,t
+2508406,25,Lastro,t
+2508505,25,Livramento,t
+2508554,25,Logradouro,t
+2508604,25,Lucena,t
+2508703,25,Mãe d'Água,t
+2508802,25,Malta,t
+2508901,25,Mamanguape,t
+2509008,25,Manaíra,t
+2509057,25,Marcação,t
+2509107,25,Mari,t
+2509156,25,Marizópolis,t
+2509206,25,Massaranduba,t
+2509305,25,Mataraca,t
+2509339,25,Matinhas,t
+2509370,25,Mato Grosso,t
+2509396,25,Maturéia,t
+2509404,25,Mogeiro,t
+2509503,25,Montadas,t
+2509602,25,Monte Horebe,t
+2509701,25,Monteiro,t
+2509800,25,Mulungu,t
+2509909,25,Natuba,t
+2510006,25,Nazarezinho,t
+2510105,25,Nova Floresta,t
+2510204,25,Nova Olinda,t
+2510303,25,Nova Palmeira,t
+2510402,25,Olho d'Água,t
+2510501,25,Olivedos,t
+2510600,25,Ouro Velho,t
+2510659,25,Parari,t
+2510709,25,Passagem,t
+2510808,25,Patos,t
+2510907,25,Paulista,t
+2511004,25,Pedra Branca,t
+2511103,25,Pedra Lavrada,t
+2511202,25,Pedras de Fogo,t
+2511301,25,Piancó,t
+2511400,25,Picuí,t
+2511509,25,Pilar,t
+2511608,25,Pilões,t
+2511707,25,Pilõezinhos,t
+2511806,25,Pirpirituba,t
+2511905,25,Pitimbu,t
+2512002,25,Pocinhos,t
+2512036,25,Poço Dantas,t
+2512077,25,Poço de José de Moura,t
+2512101,25,Pombal,t
+2512200,25,Prata,t
+2512309,25,Princesa Isabel,t
+2512408,25,Puxinanã,t
+2512507,25,Queimadas,t
+2512606,25,Quixaba,t
+2512705,25,Remígio,t
+2512721,25,Pedro Régis,t
+2512747,25,Riachão,t
+2512754,25,Riachão do Bacamarte,t
+2512762,25,Riachão do Poço,t
+2512788,25,Riacho de Santo Antônio,t
+2512804,25,Riacho dos Cavalos,t
+2512903,25,Rio Tinto,t
+2513000,25,Salgadinho,t
+2513109,25,Salgado de São Félix,t
+2513158,25,Santa Cecília,t
+2513208,25,Santa Cruz,t
+2513307,25,Santa Helena,t
+2513356,25,Santa Inês,t
+2513406,25,Santa Luzia,t
+2513505,25,Santana de Mangueira,t
+2513604,25,Santana dos Garrotes,t
+2513653,25,Joca Claudino,t
+2513703,25,Santa Rita,t
+2513802,25,Santa Teresinha,t
+2513851,25,Santo André,t
+2513901,25,São Bento,t
+2513927,25,São Bentinho,t
+2513943,25,São Domingos do Cariri,t
+2513968,25,São Domingos,t
+2513984,25,São Francisco,t
+2514008,25,São João do Cariri,t
+2514107,25,São João do Tigre,t
+2514206,25,São José da Lagoa Tapada,t
+2514305,25,São José de Caiana,t
+2514404,25,São José de Espinharas,t
+2514453,25,São José dos Ramos,t
+2514503,25,São José de Piranhas,t
+2514552,25,São José de Princesa,t
+2514602,25,São José do Bonfim,t
+2514651,25,São José do Brejo do Cruz,t
+2514701,25,São José do Sabugi,t
+2514800,25,São José dos Cordeiros,t
+2514909,25,São Mamede,t
+2515005,25,São Miguel de Taipu,t
+2515104,25,São Sebastião de Lagoa de Roça,t
+2515203,25,São Sebastião do Umbuzeiro,t
+2515302,25,Sapé,t
+2515401,25,São Vicente do Seridó,t
+2515500,25,Serra Branca,t
+2515609,25,Serra da Raiz,t
+2515708,25,Serra Grande,t
+2515807,25,Serra Redonda,t
+2515906,25,Serraria,t
+2515930,25,Sertãozinho,t
+2515971,25,Sobrado,t
+2516003,25,Solânea,t
+2516102,25,Soledade,t
+2516151,25,Sossêgo,t
+2516201,25,Sousa,t
+2516300,25,Sumé,t
+2516409,25,Tacima,t
+2516508,25,Taperoá,t
+2516607,25,Tavares,t
+2516706,25,Teixeira,t
+2516755,25,Tenório,t
+2516805,25,Triunfo,t
+2516904,25,Uiraúna,t
+2517001,25,Umbuzeiro,t
+2517100,25,Várzea,t
+2517209,25,Vieirópolis,t
+2517407,25,Zabelê,t

@@ -1,3 +1,5 @@
+## Prompt original
+
 A partir deste momento, considere o PRD.md a fonte única e oficial da verdade para os requisitos de negócio do projeto Radar de Expansão.
 
 
@@ -72,7 +74,7 @@ Não implemente funcionalidades nesta etapa.
 
 Preserve integralmente o PRD.md e o enunciado original do desafio.
 
-## Resposta do agente
+## Resposta da IA
 
 Atualizei a governança e reclassifiquei as pendências em 13 decisões. Os hashes SHA-256 confirmaram que o PRD e o enunciado permanecem idênticos aos arquivos lidos no início desta etapa. `git diff --check` passou. A etapa ficou restrita à documentação.
 
@@ -84,3 +86,10 @@ Atualizei a governança e reclassifiquei as pendências em 13 decisões. Os hash
 **Pode avançar agora** a exploração das APIs e da infraestrutura, o detalhamento dos contratos e da linhagem, a preparação de cenários com dados sintéticos e o planejamento da automação e da publicação.
 
 **Único bloqueio que exige decisão humana.** O ranking final e a validação retroativa precisam dos dois códigos IBGE das unidades simuladas. Para fechar essa etapa, indique os códigos ou autorize a seleção dos municípios.
+
+## Ajustes necessários — revisão humana
+
+- Ajustes solicitados:
+- Motivo dos ajustes:
+- Resultado após os ajustes:
+- Status da revisão: Pendente.

@@ -1,0 +1,9 @@
+execucao_bronze_id,rota,lote_id
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v1/localidades/estados,17
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v1/localidades/estados/25/municipios,18
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/5938/metadados,21
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/5938/periodos,22
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/6579/metadados,19
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/6579/periodos,20
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/7060/metadados,98
+90be6dd4-8662-4147-83c1-002facc1b4a1,/api/v3/agregados/7060/periodos,99
