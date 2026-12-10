@@ -1,6 +1,6 @@
 # Tarefas — implement-gold
 
-A implementação local foi aprovada. Executar histórico Bronze e metadados Silver primeiro, depois cálculos e cenários, DDL, integração e validação. Os identificadores remetem aos requisitos e cenários nos deltas desta change. A implantação e o aceite técnico no Supabase foram executados após autorização. O [relatório de homologação](../../../docs/validacao_gold.md) registra as evidências. A revisão humana permanece pendente.
+A implementação local foi aprovada. Executar histórico Bronze e metadados Silver primeiro, depois cálculos e cenários, DDL, integração e validação. Os identificadores remetem aos requisitos e cenários nos deltas desta change. A implantação e o aceite técnico no Supabase foram executados após autorização. O [relatório de homologação](../../../../docs/validacao_gold.md) registra as evidências. A auditoria humana independente dos CSVs foi aprovada em 10/12/2026.
 
 ## 0. Pré-requisitos
 
