@@ -1,0 +1,8 @@
+# Identidade visual do Restaurante do Trabalhador (docs/identidade_visual.md).
+[theme]
+base = "dark"
+primaryColor = "#3D7EFF"
+backgroundColor = "#0B0B0B"
+secondaryBackgroundColor = "#1A1A1A"
+textColor = "#F5F5F5"
+chartCategoricalColors = ["#00A83E", "#2F5BFF", "#00D45A", "#0078E8", "#5E5E5E"]
