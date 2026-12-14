@@ -1,0 +1,133 @@
+name: Atualização incremental do Radar
+
+# Acionado pelo n8n (workflow_dispatch) quando há dados novos nas APIs.
+# Também pode ser disparado à mão pela aba Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: "Por que a carga foi disparada (preenchido pelo n8n)"
+        required: false
+        default: "manual"
+      retomar_execucao:
+        description: "UUID de uma execução Bronze pendente para retomar (opcional)"
+        required: false
+        default: ""
+
+# Uma carga por vez: evita duas execuções disputando o banco.
+concurrency:
+  group: radar-incremental
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: radar-expansao
+        shell: bash
+    env:
+      # Session Pooler do Supabase (porta 5432) com ?sslmode=require.
+      # Os runners do GitHub não têm IPv6, então a conexão direta não funciona.
+      DB_URL: ${{ secrets.DB_URL }}
+      SILVER_DB_URL: ${{ secrets.SILVER_DB_URL }}
+      PYTHONUNBUFFERED: "1"
+      MOTIVO: ${{ inputs.motivo }}
+      RETOMAR: ${{ inputs.retomar_execucao }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: radar-expansao/requirements.txt
+
+      # A ingestão e a transformação não usam o Streamlit; o binário do psycopg2
+      # dispensa o compilador e a libpq.
+      - name: Instalar dependências
+        run: pip install requests SQLAlchemy psycopg2-binary python-dotenv
+
+      - name: Conferir segredos
+        run: |
+          for nome in DB_URL SILVER_DB_URL; do
+            if [ -z "${!nome}" ]; then
+              echo "::error::Segredo $nome ausente (Settings > Secrets and variables > Actions)."
+              exit 1
+            fi
+          done
+
+      # Bronze: o modo incremental reaproveita os lotes antigos e só consulta
+      # as APIs para os períodos novos e para os dois últimos já publicados.
+      - name: Bronze - ingestão incremental
+        id: bronze
+        run: |
+          set +e
+          rm -f ingestao.log
+          ingerir() { python -m src.ingestao "$@" 2>&1 | tee -a ingestao.log; return "${PIPESTATUS[0]}"; }
+          id_da_execucao() { grep -oE 'execucao=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' ingestao.log | tail -n1 | cut -d= -f2; }
+
+          if [ -n "$RETOMAR" ]; then
+            ingerir --retomar "$RETOMAR"; codigo=$?
+          else
+            ingerir --modo incremental; codigo=$?
+          fi
+
+          # Falha transitória das APIs: uma retomada preserva os lotes já aceitos.
+          if [ "$codigo" -ne 0 ]; then
+            execucao=$(id_da_execucao)
+            if [ -n "$execucao" ]; then
+              echo "::warning::Ingestão pendente (execução $execucao). Nova tentativa em 60 s."
+              sleep 60
+              ingerir --retomar "$execucao"; codigo=$?
+            fi
+          fi
+
+          execucao=$(id_da_execucao)
+          if [ "$codigo" -ne 0 ] || [ -z "$execucao" ]; then
+            echo "::error::Ingestão Bronze não foi aceita. Execução: ${execucao:-desconhecida}. Retome com o input retomar_execucao."
+            exit 1
+          fi
+          echo "execucao=$execucao" >> "$GITHUB_OUTPUT"
+
+      # Silver e Gold na mesma transação. Se nada mudou, a Gold devolve
+      # "sem_novidade" e a publicação ativa continua a mesma.
+      - name: Silver e Gold - publicação
+        id: gold
+        env:
+          EXECUCAO: ${{ steps.bronze.outputs.execucao }}
+        run: |
+          set -o pipefail
+          python -m src.transformacao --execucao "$EXECUCAO" --gold 2>&1 | tee publicacao.log
+          resultado=$(grep -E '^Gold ' publicacao.log | tail -n1)
+          echo "resultado=$resultado" >> "$GITHUB_OUTPUT"
+
+      - name: Resumo
+        if: always()
+        env:
+          EXECUCAO: ${{ steps.bronze.outputs.execucao }}
+          RESULTADO: ${{ steps.gold.outputs.resultado }}
+        run: |
+          {
+            echo "### Atualização incremental do Radar"
+            echo ""
+            echo "- Motivo: \`${MOTIVO}\`"
+            echo "- Execução Bronze: \`${EXECUCAO:-não concluída}\`"
+            echo "- Resultado: ${RESULTADO:-falhou antes da publicação}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-radar-${{ github.run_id }}
+          path: |
+            radar-expansao/ingestao.log
+            radar-expansao/publicacao.log
+          if-no-files-found: ignore
+          retention-days: 30
