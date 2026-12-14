@@ -1,12 +1,34 @@
 # Radar de Expansão
 
-## Executar o app
+## Painel Streamlit
 
-Na pasta `radar-expansao/`, com um ambiente virtual Python ativo, execute:
+O painel lê apenas a Gold, com o usuário somente leitura `radar_app`. Ele abre
+com o sinal econômico e o Top 3 com os critérios que mais pesaram, e traz em
+abas o Top 10 com notas e robustez, os indicadores municipais, o cenário
+econômico mensal, o histórico por município e a explicação do ranking.
+
+Crie o usuário uma vez, com o papel de migração, depois de `gold_role.sql`, e
+defina a senha fora do repositório:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 "$MIGRATION_DB_URL" -f src/transformacao/app_role.sql
+# ALTER ROLE radar_app PASSWORD '...';
+```
+
+No Supabase, o usuário do pooler é `radar_app.<ref-do-projeto>`. Coloque a URL
+em `DB_READ_URL` no `.env` (local) ou nos segredos do Streamlit Cloud e rode, na
+pasta `radar-expansao/`:
 
 ```sh
 python -m pip install -r requirements.txt
 python -m streamlit run src/app/app.py
+```
+
+No Windows, ative o ambiente com `.venv\Scripts\activate`. Testes do painel
+(o de banco só roda com `APP_TEST_DB_URL` apontando para o usuário de leitura):
+
+```sh
+python -m unittest tests.test_app -v
 ```
 
 Use a pasta `n8n/` para guardar o workflow exportado em JSON.

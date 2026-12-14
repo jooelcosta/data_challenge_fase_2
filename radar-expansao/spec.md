@@ -175,11 +175,12 @@ Python 3.12, requests, pandas, SQLAlchemy, psycopg2, python-dotenv, PostgreSQL e
 |---|---|
 | `src/ingestao/` | Clientes IBGE e Banco Central, planejamento de lotes, persistência bronze e CLI |
 | `src/transformacao/` | DDL em `schema.sql`, validações de silver, cálculo do ranking e do sinal e publicação de gold |
-| `src/app/app.py` | Consulta da gold, ranking, cenário e histórico |
-| `.env.example` | `DB_URL` para a carga e `DB_READ_URL` para o painel, sem credenciais reais |
+| `src/app/app.py` e `src/app/dados.py` | Painel Streamlit e leitura da gold: Top 3 com sinal, Top 10 com notas, robustez, indicadores, cenário mensal, histórico e metodologia. Lê a publicação ativa em uma transação `REPEATABLE READ` somente leitura |
+| `src/transformacao/app_role.sql` | Usuário de login `radar_app`, membro de `radar_gold_leitor`, com leitura das colunas de estado de `gold.publicacao` e `gold.tentativa` e transações somente leitura |
+| `.env.example` | `DB_URL` para a carga, `SILVER_DB_URL` para a Silver e a Gold e `DB_READ_URL` (usuário `radar_app`) para o painel, sem credenciais reais |
 | `n8n/` | Exportação JSON do workflow |
 
-Para rodar o esqueleto atual a partir de `radar-expansao/`:
+Para rodar o painel a partir de `radar-expansao/`:
 
 ```sh
 python3.12 -m venv .venv
@@ -226,7 +227,7 @@ Os números abaixo seguem as perguntas da seção 4 do [PRD](prd.md).
 | 9. Top 3 e sinal | Ranking e sinal da publicação válida | Com a tela inicial aberta, cronometrar até o decisor identificar as três cidades e os motivos. Meta de até 30 segundos. Verificar a leitura do sinal e o estado de dados insuficientes |
 | 10. Sensibilidade | Cenários → `gold.validacao_ranking` | Comparar cada Top 10 com a base e mostrar o pior resultado em relação à meta de sete cidades |
 
-O Streamlit consulta apenas a gold. Exibe filtros de UF e região no recorte da Paraíba, os indicadores municipais, o contexto mensal, a explicação do ranking e a última publicação válida. As ordenações das perguntas 2 a 5 usam os candidatos pontuáveis e identificam esse recorte. Os indicadores dos demais municípios ficam disponíveis na consulta de indicadores municipais.
+O Streamlit consulta apenas a gold. Destaca a Paraíba no título, sem filtros de UF e região, porque o recorte é fixo ([D14](docs/decisions.md)). Exibe os indicadores municipais, o contexto mensal, a explicação do ranking e a última publicação válida. As ordenações das perguntas 2 a 5 usam os candidatos pontuáveis e identificam esse recorte. Os indicadores dos demais municípios ficam disponíveis na consulta de indicadores municipais.
 
 O aceite da entrega verifica o repositório GitHub com commits descritivos, arquivos de dependências e configuração de exemplo, documentação e registros do uso de IA. O README inclui problema, cliente, arquitetura, instruções de execução, prints, link público do Streamlit e relato do uso de IA. Também exige banco hospedado com as três camadas populadas, workflow n8n exportado com print de execução bem-sucedida e pitch de até seis slides. A verificação operacional inclui execução agendada com dados novos, execução sem novidade, retomada após falha e acesso público ao app com credencial de banco restrita à gold.
 
