@@ -1,0 +1,775 @@
+{
+  "name": "Radar de Expansão - Atualização semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "8b25899e-7625-42e5-99c7-6993ccd1c423",
+      "name": "Toda segunda-feira, 7h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        432
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c77a721a-1de3-4384-92a5-df43e1af2481",
+      "name": "Execução manual (teste)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        3440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT max(ano) FROM silver.observacao WHERE agregado_id = 6579 AND variavel_id = 9324) AS pop_ano,\n  (SELECT max(ano) FROM silver.observacao WHERE agregado_id = 5938 AND variavel_id = 37) AS pib_ano,\n  (SELECT to_char(max(referencia), 'YYYYMM') FROM silver.observacao_macro WHERE fonte = 'IBGE' AND serie = '7060/63') AS ipca_mes,\n  (SELECT max(referencia)::text FROM silver.observacao_macro WHERE fonte = 'BCB' AND serie = '432') AS selic_data,\n  (SELECT max(referencia)::text FROM silver.observacao_macro WHERE fonte = 'BCB' AND serie = '10813') AS cambio_data,\n  (SELECT estado FROM gold.tentativa ORDER BY registrada_em DESC LIMIT 1) AS ultima_tentativa;",
+        "options": {}
+      },
+      "id": "77b1bf24-712f-425c-9398-1c36230a80b4",
+      "name": "Último período salvo",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3712,
+        544
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000,
+      "credentials": {
+        "postgres": {
+          "id": "2YBoKO37ryetvvgP",
+          "name": "pg_silver_db_url"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Janelas de consulta ao BCB: do último dia salvo até o fim do último mês fechado\n// (a Gold só usa meses fechados).\nconst salvo = $input.first().json;\nconst zona = 'America/Sao_Paulo';\nconst fimFechado = DateTime.now().setZone(zona).startOf('month').minus({ days: 1 });\n\nconst janela = (iso) => {\n  const base = iso\n    ? DateTime.fromISO(String(iso).slice(0, 10), { zone: zona })\n    : fimFechado.minus({ days: 30 });\n  const ini = base < fimFechado ? base : fimFechado;\n  return { ini: ini.toFormat('dd/MM/yyyy'), fim: fimFechado.toFormat('dd/MM/yyyy') };\n};\n\nreturn [{ json: { ...salvo, selic: janela(salvo.selic_data), cambio: janela(salvo.cambio_data), fim_fechado: fimFechado.toISODate() } }];"
+      },
+      "id": "29f3ee31-4a6f-41c0-9e43-f51c6eded6c6",
+      "name": "Preparar janelas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3952,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "40b55643-7689-4eb3-9c93-b93dfe5891d7",
+      "name": "IBGE períodos população",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4192,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "8e4b5177-c2af-422b-9bad-756145fbca56",
+      "name": "IBGE períodos PIB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4432,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "d3686330-2d47-4783-9220-d843025412d1",
+      "name": "IBGE períodos IPCA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4672,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "=https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial={{ $('Preparar janelas').first().json.selic.ini }}&dataFinal={{ $('Preparar janelas').first().json.selic.fim }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "893b47f7-e9fa-4d7b-b6a5-4c874d826e1b",
+      "name": "BCB Selic novos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4912,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "=https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados?formato=json&dataInicial={{ $('Preparar janelas').first().json.cambio.ini }}&dataFinal={{ $('Preparar janelas').first().json.cambio.fim }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "0453eefa-c197-41fd-a757-7a08878f8c81",
+      "name": "BCB câmbio novos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5152,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compara o último período salvo no banco com o que as APIs já publicaram.\nconst salvo = $('Último período salvo').first().json;\n\nconst lerJson = (no) => {\n  const bruto = $(no).first().json.data;\n  try { return JSON.parse(bruto); } catch (e) { return undefined; }\n};\n\nconst ultimoPeriodo = (no) => {\n  const lista = lerJson(no);\n  if (!Array.isArray(lista) || lista.length === 0) {\n    throw new Error(`Resposta inesperada do IBGE no nó \"${no}\". Nada foi disparado.`);\n  }\n  return lista.map((p) => String(p.id)).sort().pop();\n};\n\n// Observações do BCB posteriores à última data salva (dd/MM/yyyy -> yyyy-MM-dd).\nconst novasBcb = (no, salvoIso) => {\n  const lista = lerJson(no);\n  if (Array.isArray(lista)) {\n    return lista\n      .map((o) => o.data.split('/').reverse().join('-'))\n      .filter((d) => !salvoIso || d > String(salvoIso).slice(0, 10))\n      .sort();\n  }\n  // O BCB responde 404 \"Value(s) not found\" quando a janela está vazia.\n  const texto = JSON.stringify(lista ?? $(no).first().json.data ?? '');\n  if (texto.includes('Value(s) not found')) return [];\n  throw new Error(`Resposta inesperada do BCB no nó \"${no}\": ${texto.slice(0, 200)}`);\n};\n\nconst api = {\n  pop_ano: ultimoPeriodo('IBGE períodos população'),\n  pib_ano: ultimoPeriodo('IBGE períodos PIB'),\n  ipca_mes: ultimoPeriodo('IBGE períodos IPCA'),\n  selic_novas: novasBcb('BCB Selic novos', salvo.selic_data),\n  cambio_novas: novasBcb('BCB câmbio novos', salvo.cambio_data),\n};\n\nconst motivos = [];\nconst vazio = (v) => v === null || v === undefined || v === '';\n\nif (vazio(salvo.pop_ano) || api.pop_ano > String(salvo.pop_ano)) motivos.push(`população: ${salvo.pop_ano ?? 'sem dados'} -> ${api.pop_ano}`);\nif (vazio(salvo.pib_ano) || api.pib_ano > String(salvo.pib_ano)) motivos.push(`PIB: ${salvo.pib_ano ?? 'sem dados'} -> ${api.pib_ano}`);\nif (vazio(salvo.ipca_mes) || api.ipca_mes > String(salvo.ipca_mes)) motivos.push(`IPCA: ${salvo.ipca_mes ?? 'sem dados'} -> ${api.ipca_mes}`);\nif (vazio(salvo.selic_data) || api.selic_novas.length) motivos.push(`Selic: ${api.selic_novas.length} observação(ões) após ${salvo.selic_data ?? 'sem dados'}`);\nif (vazio(salvo.cambio_data) || api.cambio_novas.length) motivos.push(`câmbio: ${api.cambio_novas.length} observação(ões) após ${salvo.cambio_data ?? 'sem dados'}`);\n\nreturn [{\n  json: {\n    tem_novidade: motivos.length > 0,\n    motivos,\n    motivo_texto: motivos.length ? motivos.join('; ') : 'sem novidade',\n    salvo: {\n      pop_ano: salvo.pop_ano, pib_ano: salvo.pib_ano, ipca_mes: salvo.ipca_mes,\n      selic_data: salvo.selic_data, cambio_data: salvo.cambio_data,\n    },\n    api: {\n      pop_ano: api.pop_ano, pib_ano: api.pib_ano, ipca_mes: api.ipca_mes,\n      selic_novas: api.selic_novas.length, cambio_novas: api.cambio_novas.length,\n    },\n    verificado_em: new Date().toISOString(),\n  },\n}];"
+      },
+      "id": "bf58cdad-f928-4d4a-95ce-b85c2d768404",
+      "name": "Comparar períodos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5392,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2e73325c-455d-4484-9e28-9f48b8c50c56",
+              "leftValue": "={{ $json.tem_novidade }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "id": "27ff7b2b-71ab-49a8-896c-3cb5fdc44a40",
+      "name": "Há dados novos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5632,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "23185b89-a117-4835-a4ae-60816107c710",
+              "name": "resultado",
+              "value": "sem_novidade",
+              "type": "string"
+            },
+            {
+              "id": "dcf83e86-16f2-4878-954b-968b25c53aeb",
+              "name": "verificado_em",
+              "value": "={{ $json.verificado_em }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "12f687e7-c912-4efe-988a-23f3a8937b48",
+      "name": "Sem novidade",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5936,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Marca a hora do disparo para localizar a execução criada na Action.\nconst dados = $input.first().json;\nreturn [{ json: { ...dados, disparo_em: new Date(Date.now() - 60 * 1000).toISOString() } }];"
+      },
+      "id": "11075ab6-4390-4e8c-9f91-4fff19621658",
+      "name": "Registrar disparo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4912,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/jooelcosta/data_challenge_fase_2/actions/workflows/incremental.yml/dispatches",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ref: 'main', inputs: { motivo: ($json.motivo_texto || 'n8n').slice(0, 250) } }) }}",
+        "options": {}
+      },
+      "id": "89182b7c-431f-4d5e-b2ae-1fd85ae1f90c",
+      "name": "Disparar GitHub Action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5152,
+        1056
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "rqRbr3AG181SRnDi",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 45
+      },
+      "id": "b9bbbf32-f220-4e5d-8854-436cbb6090a4",
+      "name": "Aguardar 45 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5392,
+        1056
+      ],
+      "webhookId": "46450294-ac3f-43d3-b79f-27f55768b9b3"
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/jooelcosta/data_challenge_fase_2/actions/workflows/incremental.yml/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "event",
+              "value": "workflow_dispatch"
+            },
+            {
+              "name": "branch",
+              "value": "main"
+            },
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "54c20485-b5e1-46c1-93a0-bbbedbc0a38c",
+      "name": "Consultar execução da Action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5632,
+        1056
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "6YgeVcIcA5xytBWV",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lê a execução da Action criada depois do disparo e decide o próximo passo.\nconst disparo = $('Registrar disparo').first().json;\nconst resposta = $input.first().json;\nconst execucoes = (resposta.workflow_runs || [])\n  .filter((r) => new Date(r.created_at) >= new Date(disparo.disparo_em))\n  .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));\nconst run = execucoes[0];\nconst tentativa = $runIndex + 1;\nconst LIMITE = 60; // 60 verificações de 45 s = 45 min\n\nlet estado = 'aguardando';\nif (run && run.status === 'completed') {\n  estado = run.conclusion === 'success' ? 'sucesso' : 'falha';\n} else if (tentativa >= LIMITE) {\n  estado = 'timeout';\n}\n\nreturn [{\n  json: {\n    estado,\n    tentativa,\n    motivo: disparo.motivo_texto,\n    run_id: run ? run.id : null,\n    run_status: run ? run.status : 'não encontrada ainda',\n    run_conclusion: run ? run.conclusion : null,\n    run_url: run ? run.html_url : `https://github.com/jooelcosta/data_challenge_fase_2/actions`,\n  },\n}];"
+      },
+      "id": "6bc6473f-2214-4019-b1c1-83cc5430ac47",
+      "name": "Avaliar execução",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5872,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "965342da-5016-4e7d-892b-e0a90b1fbfb2",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "aguardando",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "54c69b67-107d-4344-80ad-7a0884c7ac6e",
+      "name": "Ainda em andamento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6112,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "05b8ee8a-7c64-4062-9789-18a35749fb18",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "sucesso",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "281210c2-6bf5-4a55-abd4-cbbd67646699",
+      "name": "Concluiu com sucesso?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6352,
+        1184
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ef706ad-9b50-4cdd-99ef-61151be107b7",
+              "name": "resultado",
+              "value": "atualizado",
+              "type": "string"
+            },
+            {
+              "id": "c94ce956-3917-45df-a509-78e8373278ee",
+              "name": "motivo",
+              "value": "={{ $json.motivo }}",
+              "type": "string"
+            },
+            {
+              "id": "8cc9ffda-5c9c-4142-ac1e-224457095bd6",
+              "name": "run_url",
+              "value": "={{ $json.run_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c7d01a2-76a4-4dbf-a14e-44e69343c322",
+      "name": "Radar atualizado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6592,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Atualização do Radar ' + $json.estado + ' (' + $json.run_status + '). Detalhes: ' + $json.run_url }}"
+      },
+      "id": "574261f1-5824-4762-9b8f-be516b07ce71",
+      "name": "Falha na atualização",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        6592,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Radar de Expansão: atualização semanal\n1. Consulta o último período salvo na Silver (Supabase)\n2. Pergunta ao IBGE e ao BCB o que já foi publicado\n3. Se há dado novo, dispara a GitHub Action `incremental.yml` (Bronze > Silver > Gold)\n4. Acompanha a Action até o fim; falha vira erro visível no n8n\n\nCredenciais: `Supabase Radar (radar_silver)` e `GitHub (Actions)` (Header Auth).",
+        "height": 220,
+        "width": 760
+      },
+      "id": "7b37e025-bbba-4c8a-9fcd-12d24b61e516",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3424,
+        176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Toda segunda-feira, 7h": {
+      "main": [
+        [
+          {
+            "node": "Último período salvo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execução manual (teste)": {
+      "main": [
+        [
+          {
+            "node": "Último período salvo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Último período salvo": {
+      "main": [
+        [
+          {
+            "node": "Preparar janelas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar janelas": {
+      "main": [
+        [
+          {
+            "node": "IBGE períodos população",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IBGE períodos população": {
+      "main": [
+        [
+          {
+            "node": "IBGE períodos PIB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IBGE períodos PIB": {
+      "main": [
+        [
+          {
+            "node": "IBGE períodos IPCA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IBGE períodos IPCA": {
+      "main": [
+        [
+          {
+            "node": "BCB Selic novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BCB Selic novos": {
+      "main": [
+        [
+          {
+            "node": "BCB câmbio novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BCB câmbio novos": {
+      "main": [
+        [
+          {
+            "node": "Comparar períodos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comparar períodos": {
+      "main": [
+        [
+          {
+            "node": "Há dados novos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Há dados novos?": {
+      "main": [
+        [
+          {
+            "node": "Registrar disparo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sem novidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar disparo": {
+      "main": [
+        [
+          {
+            "node": "Disparar GitHub Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disparar GitHub Action": {
+      "main": [
+        [
+          {
+            "node": "Aguardar 45 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar 45 s": {
+      "main": [
+        [
+          {
+            "node": "Consultar execução da Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar execução da Action": {
+      "main": [
+        [
+          {
+            "node": "Avaliar execução",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar execução": {
+      "main": [
+        [
+          {
+            "node": "Ainda em andamento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ainda em andamento?": {
+      "main": [
+        [
+          {
+            "node": "Aguardar 45 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Concluiu com sucesso?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Concluiu com sucesso?": {
+      "main": [
+        [
+          {
+            "node": "Radar atualizado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Falha na atualização",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "055ee118-4b14-4ce4-bc3f-399e5582df6d",
+  "meta": {
+    "instanceId": "a78675afcc984d3d64e1a92e28c73b204cdef19b1c77a925fcafc6a7a636a9e0"
+  },
+  "nodeGroups": [],
+  "id": "epg6P0T0q6aQFTuK",
+  "tags": []
+}
