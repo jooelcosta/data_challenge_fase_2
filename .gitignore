@@ -1,1 +1,12 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+
+# Clone local da fase 1
+/referencias/data_challenge_fase_1/
 .DS_Store
+# Segredos do Streamlit (DB_READ_URL no deploy)
+.streamlit/secrets.toml
