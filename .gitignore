@@ -10,3 +10,4 @@ __pycache__/
 .DS_Store
 # Segredos do Streamlit (DB_READ_URL no deploy)
 .streamlit/secrets.toml
+radar-expansao/referencias/data_challenge_fase_1/

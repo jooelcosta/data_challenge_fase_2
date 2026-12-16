@@ -1,44 +1,81 @@
-# Radar de Expansão
+# Radar de Expansão — Restaurante do Trabalhador (PB)
 
-## Painel Streamlit
+Projeto de dados que recomenda municípios da Paraíba para a próxima unidade de uma rede fictícia de restaurantes populares. O radar cruza dados oficiais do IBGE e do Banco Central, calcula um ranking explicável e apresenta separadamente um sinal sobre o momento econômico.
 
-O painel lê apenas a Gold, com o usuário somente leitura `radar_app`. Ele abre
-com o sinal econômico e o Top 3 com os critérios que mais pesaram, e traz em
-abas o Top 10 com notas e robustez, os indicadores municipais, o cenário
-econômico mensal, o histórico por município e a explicação do ranking.
+> Cliente, ticket médio e unidades atuais são premissas simuladas do Data Challenge Xperiun — Fase 2. O ranking apoia a priorização de municípios; a escolha do imóvel e a validação da demanda no distrito industrial exigem pesquisa de campo.
 
-Crie o usuário uma vez, com o papel de migração, depois de `gold_role.sql`, e
-defina a senha fora do repositório:
+## Dashboard
 
-```sh
-psql -X -v ON_ERROR_STOP=1 "$MIGRATION_DB_URL" -f src/transformacao/app_role.sql
-# ALTER ROLE radar_app PASSWORD '...';
+**Acesse o dashboard Streamlit:** link público pendente de publicação no Streamlit Community Cloud.
+
+![Tela de abertura do dashboard](docs/img/painel_abertura.png)
+
+A captura mostra a interface local validada. O painel ainda precisa ser publicado para substituir este aviso por um link público, conforme o [guia do dashboard](docs/guia_dashboard.md#pendências-e-próximos-passos).
+
+## Cliente e problema
+
+O cliente fictício é uma rede paraibana de restaurantes populares voltada a trabalhadores de polos industriais. A decisão de expansão era feita por experiência, sem uma comparação consistente das cidades. O Radar cruza dados oficiais para priorizar municípios e contextualizar se o cenário econômico favorece a abertura. O recorte e as regras de negócio estão detalhados no [PRD](prd.md).
+
+## O que o projeto entrega
+
+- **Top 10 municipal:** score de 0 a 100, posição e nota de cada critério; destaque para o Top 3 e explicação dos fatores mais relevantes.
+- **Ranking explicável:** participação industrial (30%), tamanho da indústria (20%), população (20%), crescimento populacional (15%) e semelhança com as unidades simuladas (15%).
+- **Filtros de elegibilidade:** municípios da Paraíba com população igual ou superior a 30 mil habitantes, excluindo João Pessoa e Campina Grande, definidas como unidades atuais simuladas.
+- **Robustez:** 32 cenários com variação de ±20% dos pesos e validação retroativa das duas cidades de referência.
+- **Indicadores municipais:** população, PIB, PIB per capita e crescimento, com os respectivos períodos de referência. PIB per capita é informativo e não compõe o score.
+- **Contexto econômico nacional:** Selic, IPCA e dólar, com sinal separado do ranking para apoiar a decisão de quando expandir.
+- **Atualização automatizada:** workflow n8n versionado para execução semanal do pipeline.
+
+O recorte é fixo na Paraíba conforme o PRD. O painel não oferece filtros de estado e região, pois cada um teria apenas uma opção.
+
+## Resultado validado
+
+A publicação Gold documentada em `docs/validacao_gold.md` classificou 17 municípios elegíveis. Santa Rita, Cabedelo e Conde ocuparam as três primeiras posições. Nos 32 cenários de sensibilidade, os dez municípios permaneceram no Top 10. Na validação retroativa, João Pessoa ficou em 1º e Campina Grande em 2º, entre 19 municípios.
+
+A atualização validada usou população de 2026, crescimento entre 2021 e 2026, VAB industrial de 2021 e PIB de 2023. O sinal econômico comparou outubro de 2026 com outubro de 2025 e foi favorável para expandir (3 de 3 indicadores). Esses valores descrevem a publicação documentada, não uma garantia de que a base permanece atualizada.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    IBGE[IBGE] --> B[Bronze: respostas originais e lotes]
+    BCB[Banco Central] --> B
+    B --> S[Silver: dados validados e organizados]
+    S --> G[Gold: ranking, indicadores e sinal]
+    G --> D[Dashboard Streamlit: leitura]
+    N[n8n: agenda semanal] -. dispara .-> B
 ```
 
-No Supabase, o usuário do pooler é `radar_app.<ref-do-projeto>`. Coloque a URL
-em `DB_READ_URL` no `.env` (local) ou nos segredos do Streamlit Cloud e rode, na
-pasta `radar-expansao/`:
+- **Bronze:** coleta e preserva respostas oficiais e proveniência dos lotes, com execução incremental, revisão e retomada.
+- **Silver:** normaliza unidades e organiza dimensões, observações e evidências.
+- **Gold:** publica indicadores, ranking, testes de robustez, validação retroativa e sinal econômico, com linhagem e publicação transacional.
+- **Streamlit:** consulta as tabelas Gold por uma identidade de leitura (`radar_app`).
+- **n8n:** workflow de atualização está em `n8n/n8n_radar_de_expansao_atualizacao_semanal.json`.
 
-```sh
-python -m pip install -r requirements.txt
-python -m streamlit run src/app/app.py
-```
+## Estrutura do repositório
 
-No Windows, ative o ambiente com `.venv\Scripts\activate`. Testes do painel
-(o de banco só roda com `APP_TEST_DB_URL` apontando para o usuário de leitura):
+| Caminho | Conteúdo |
+|---|---|
+| `src/ingestao/` | Coletor e CLI da camada Bronze |
+| `src/transformacao/` | DDL e publicação Silver/Gold, regras de ranking e contexto macroeconômico |
+| `src/app/` | Aplicação Streamlit e consultas de leitura |
+| `tests/` | Testes de ingestão, transformações, publicação e painel |
+| `config/unidades_simuladas.json` | Municípios de referência simulados |
+| `n8n/` | Workflow semanal exportado e evidência de execução |
+| `docs/` | Requisitos, decisões, contratos, guias e relatórios de validação |
+| `openspec/` | Especificações e histórico das mudanças implementadas |
+| `prompts/` | Registro das solicitações e respostas do projeto |
 
-```sh
-python -m unittest tests.test_app -v
-```
+## Requisitos
 
-Use a pasta `n8n/` para guardar o workflow exportado em JSON.
+- Python 3.12
+- PostgreSQL compatível com os scripts SQL do projeto (validação registrada com PostgreSQL 17.9)
+- Dependências Python listadas em `requirements.txt`
+- Acesso de rede às APIs do IBGE e do Banco Central durante a ingestão
 
-## Ingestão Bronze
+## Configuração local
 
-Na pasta `radar-expansao/`, com Python 3.12, instale as dependências. O
-`psycopg2` precisa do compilador e dos arquivos de desenvolvimento da
-`libpq`, com `pg_config` no `PATH`. Em macOS, configure o caminho do OpenSSL
-em `LDFLAGS` caso ele esteja fora das buscas padrão do compilador.
+Execute os comandos a partir da raiz deste repositório:
 
 ```sh
 python3.12 -m venv .venv
@@ -47,81 +84,80 @@ python -m pip install -r requirements.txt
 cp -n .env.example .env
 ```
 
-Para PostgreSQL local, preencha `DB_URL` em `.env` com uma URI PostgreSQL.
-Exemplo com dados fictícios: `postgresql://radar:SENHA_FICTICIA@localhost:5432/radar`.
-A CLI também lê `DB_URL` do ambiente, com precedência sobre `.env`.
+Configure as URLs PostgreSQL necessárias no `.env`. `DB_URL` é usada pela Bronze e pela criação do schema; `SILVER_DB_URL` é usada pela publicação Silver/Gold; `DB_READ_URL` é usada pelo Streamlit. Mantenha credenciais fora do controle de versão. Para Supabase, use TLS e uma conexão compatível com as operações transacionais e de bloqueio descritas em `docs/infrastructure.md`.
 
-Para o Supabase existente, use **Connect** no painel desse projeto. Escolha
-**Direct connection** se o host alcançar o endpoint direto ou **Session Pooler**
-na porta 5432 para um host apenas IPv4. Use TLS com `sslmode=require` ou
-`sslmode=verify-full` e o certificado CA configurado. A sessão é mantida
-durante a execução para o bloqueio entre commits. O **Transaction Pooler**
-é incompatível com esse bloqueio. Injete `DB_URL` como segredo no host.
-Consulte a
-[documentação de conexão do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres).
+## Executar o pipeline
 
-Aplique o mesmo DDL em PostgreSQL local e Supabase com o papel autorizado.
-Com `DB_URL` no ambiente ou em `.env`, use:
+Aplique o schema Bronze com a identidade autorizada:
 
 ```sh
 python -m src.ingestao --criar-schema
+```
+
+Carga inicial (exemplo cobrindo 2018–2026), incremental e retomada:
+
+```sh
 python -m src.ingestao --modo inicial --ano-inicio 2018 --ano-fim 2026
 python -m src.ingestao --modo incremental
 python -m src.ingestao --retomar ID_DA_EXECUCAO
 ```
 
-As revisões geram um novo ID. Exemplos:
+Publique Bronze aceita na Silver e Gold. Passe uma ou mais execuções oficiais com `--execucao`; `--gold` publica Silver e Gold conjuntamente:
 
 ```sh
-python -m src.ingestao --modo revisao --serie municipal --ano-inicio 2021 --ano-fim 2021
-python -m src.ingestao --modo revisao --serie 517 --ano-inicio 2021 --ano-fim 2021
-python -m src.ingestao --modo revisao --serie ipca --mes-inicio 2025-10 --mes-fim 2026-10
-python -m src.ingestao --modo revisao --serie 432 --data-inicio 2025-10-01 --data-fim 2025-10-31
-python -m src.ingestao --modo revisao --serie 10813 --data-inicio 2026-10-01 --data-fim 2026-10-31
+python -m src.transformacao --execucao UUID_BRONZE --gold
 ```
 
-`--lote` e `--intervalo` configuram o tamanho dos lotes municipais (até 100) e o
-intervalo mínimo entre chamadas (em segundos). O padrão é 100 e 1 segundo. A
-retomada conserva os parâmetros e a data de referência da execução original.
-Consulte `bronze.execucao` para referências e pendências e `bronze.lote` para
-corpo, proveniência e diagnóstico das respostas.
+Para revisar períodos e séries específicos, veja os exemplos de CLI no README técnico em `docs/gold_operacao.md` e a referência completa do modelo em `spec.md`.
+
+## Executar o dashboard
+
+Com `DB_READ_URL` configurada para um papel com acesso somente de leitura à Gold:
+
+```sh
+python -m streamlit run src/app/app.py
+```
+
+A aplicação abre localmente em `http://localhost:8501`. Instruções de configuração do papel de leitura e publicação estão em `docs/infrastructure.md` e no guia do painel em `docs/guia_dashboard.md`.
+
+## Testes
+
+Com dependências instaladas, execute:
 
 ```sh
 python -m unittest discover -s tests -v
-# Use um banco de teste isolado, com o DDL aplicado.
-BRONZE_TEST_DB_URL="$DB_URL" python -m unittest discover -s tests -v
 ```
 
+Os testes que dependem de PostgreSQL exigem bancos descartáveis e variáveis de ambiente próprias conforme `docs/test_strategy.md`. A validação Gold registrada reporta 46 testes aprovados em PostgreSQL 17.9; a validação Silver registra 35 testes. Consulte os relatórios para ambiente, escopo e limitações de cada execução.
 
-Para verificar TLS, gravação, leitura e bloqueio após commit no modo de conexão
-do host, use um banco Supabase de teste autorizado e aplique o DDL antes de
-executar o teste controlado.
+## Como usei IA neste projeto
 
-```sh
-python -m src.ingestao --criar-schema
-BRONZE_TEST_DB_URL="$DB_URL" BRONZE_REQUIRE_TLS=1 PYTHONPATH=tests:. \
-  python -m unittest test_bronze_postgres.PostgresTest.test_lock_survives_commit_with_controlled_read_write -v
-```
+A IA foi usada como parceira ao longo do planejamento, exploração, implementação e revisão. O processo foi conduzido com PRD, SPEC e regras do agente para orientar o trabalho; as decisões e os prompts estão versionados em `docs/decisions.md` e `prompts/`. As entregas foram conferidas com testes, validações de dados e revisão humana documentadas em `docs/validacao_*.md`. A IA apoiou a execução, mas requisitos, escolhas de negócio e resultados foram revisados pelo responsável pelo projeto.
 
-A consulta oficial da Bronze usa `bronze.execucao_oficial` e
-`bronze.lote_oficial`. Execuções de teste e execuções legadas sem proveniência
-classificada ficam fora dessas views, do incremental e da retomada da CLI.
-Conceda ao futuro papel leitor da Silver acesso às views oficiais.
+## Documentação
 
-### Carga Silver
+- [PRD e regras de negócio](prd.md)
+- [Especificação técnica](spec.md)
+- [Decisões e pendências](docs/decisions.md)
+- [Guia do dashboard](docs/guia_dashboard.md)
+- [Validação da Bronze](docs/validacao_bronze.md)
+- [Validação da Silver](docs/validacao_silver.md)
+- [Homologação da Gold](docs/validacao_gold.md)
+- [Contratos de dados](docs/data_contracts.md)
+- [Linhagem de dados](docs/data_lineage.md)
+- [Infraestrutura e publicação](docs/infrastructure.md)
+- [Apresentação executiva](docs/apresentacao_radar_expansao.pdf)
 
-Com uma identidade de implantação, aplique `src/transformacao/schema.sql` (Bronze),
-`src/transformacao/silver.sql` e `src/transformacao/silver_role.sql`, nessa ordem.
-Configure a autenticação do papel `radar_silver` no PostgreSQL e sua URL em
-`SILVER_DB_URL`. No Supabase, use TLS e conexão direta ou Session Pooler.
-Confirme que o papel consegue ler as duas views oficiais da Bronze e que a
-leitura direta de `bronze.execucao` e `bronze.lote` retorna permissão negada.
+## Status dos entregáveis do desafio
 
-```sh
-python -m src.transformacao --execucao UUID_BRONZE_INICIAL --execucao UUID_BRONZE_REVISAO
-```
+- **Repositório e documentação:** código, PRD, SPEC, instruções do agente, prompts, dependências e `.env.example` estão versionados.
+- **Lakehouse:** Bronze, Silver e Gold foram implementadas e validadas no PostgreSQL/Supabase; consulte os relatórios de validação.
+- **Automação:** workflow n8n exportado e captura de execução bem-sucedida estão em `n8n/`.
+- **Dashboard:** aplicação e captura estão no repositório; a publicação pública no Streamlit Cloud e o link ainda estão pendentes.
+- **Apresentação:** apresentação executiva disponível em `docs/apresentacao_radar_expansao.pdf`.
 
-Substitua os UUIDs pelos de execuções oficiais aceitas. Repita a opção para
-cargas adicionais. O resultado informa o ID da carga Silver. Consulte
-`silver.carga` para o manifesto de sucesso ou o diagnóstico de falha. A
-publicação é transacional e revisões parciais preservam as demais chaves.
+O enunciado também pede commits frequentes e descritivos. Isso é avaliado pelo histórico do Git, não pode ser comprovado apenas pelo conteúdo deste README.
+
+## Escopo e limitações
+
+O projeto indica municípios para investigação. Não seleciona terrenos, não verifica individualmente empresas ou refeitórios, e não substitui estudo de viabilidade financeira ou visitas aos distritos. PIB e VAB municipais são publicados com defasagem. O relatório Gold registra que a completude do câmbio em relação às sessões esperadas de negociação ainda não foi validada. A operação publicada deve exibir a data e as referências da última publicação válida.
