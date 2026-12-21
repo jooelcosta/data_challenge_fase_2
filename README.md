@@ -6,11 +6,11 @@ Projeto de dados que recomenda municípios da Paraíba para a próxima unidade d
 
 ## Dashboard
 
-**Acesse o dashboard Streamlit:** link público pendente de publicação no Streamlit Community Cloud.
+**Acesse o dashboard Streamlit:** [abrir aplicação](https://datachallengefase2-benmvabpnszck5rtcjwnae.streamlit.app/).
 
 ![Tela de abertura do dashboard](docs/img/painel_abertura.png)
 
-A captura mostra a interface local validada. O painel ainda precisa ser publicado para substituir este aviso por um link público, conforme o [guia do dashboard](docs/guia_dashboard.md#pendências-e-próximos-passos).
+A captura mostra a interface local validada. A aplicação pública está disponível no Streamlit Community Cloud; consulte também o [guia do dashboard](docs/guia_dashboard.md#pendências-e-próximos-passos).
 
 ## Cliente e problema
 
@@ -153,7 +153,7 @@ A IA foi usada como parceira ao longo do planejamento, exploração, implementa�
 - **Repositório e documentação:** código, PRD, SPEC, instruções do agente, prompts, dependências e `.env.example` estão versionados.
 - **Lakehouse:** Bronze, Silver e Gold foram implementadas e validadas no PostgreSQL/Supabase; consulte os relatórios de validação.
 - **Automação:** workflow n8n exportado e captura de execução bem-sucedida estão em `n8n/`.
-- **Dashboard:** aplicação e captura estão no repositório; a publicação pública no Streamlit Cloud e o link ainda estão pendentes.
+- **Dashboard:** aplicação publicada no Streamlit Cloud; o link público está na seção Dashboard acima.
 - **Apresentação:** apresentação executiva disponível em `docs/apresentacao_radar_expansao.pdf`.
 
 O enunciado também pede commits frequentes e descritivos. Isso é avaliado pelo histórico do Git, não pode ser comprovado apenas pelo conteúdo deste README.
